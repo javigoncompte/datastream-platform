@@ -6,8 +6,8 @@ from io import StringIO
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from ruamel.yaml import YAML
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from ruamel.yaml import YAML, YAMLError
 
 from dataplatform.core.exceptions import DataPlatformError
 from dataplatform.core.logger import get_logger
@@ -146,7 +146,7 @@ def load_metric_view_spec(path: Path | str) -> MetricViewSpec:
     yaml_parser = YAML(typ="safe")
     try:
         raw_data = yaml_parser.load(file_path.read_text(encoding="utf-8"))
-    except Exception as exc:
+    except (YAMLError, OSError) as exc:
         raise MetricViewError(
             f"Failed to parse Metric View YAML '{file_path}': {exc}"
         ) from exc
@@ -156,14 +156,13 @@ def load_metric_view_spec(path: Path | str) -> MetricViewSpec:
             f"Metric View YAML '{file_path}' must contain a mapping at the root."
         )
 
-    # Allow numeric YAML 1.1 (float 1.1) to normalize cleanly to string "1.1".
     normalized = dict(raw_data)
-    if "version" in normalized and normalized["version"] is not None:
+    if normalized.get("version") is not None:
         normalized["version"] = str(normalized["version"])
 
     try:
         return MetricViewSpec.model_validate(normalized)
-    except Exception as exc:
+    except ValidationError as exc:
         raise MetricViewError(
             f"Invalid Unity Catalog Metric View specification in '{file_path}': {exc}"
         ) from exc
@@ -172,7 +171,6 @@ def load_metric_view_spec(path: Path | str) -> MetricViewSpec:
 def dump_metric_view_yaml(spec: MetricViewSpec) -> str:
     """Serialize a MetricViewSpec into clean YAML suitable for WITH METRICS DDL."""
     payload = spec.model_dump(exclude_none=True, exclude_defaults=False)
-    # Remove empty optional collections for compact UC Metric View YAML.
     for key in ("joins", "fields", "dimensions"):
         if not payload.get(key):
             payload.pop(key, None)
@@ -182,10 +180,9 @@ def dump_metric_view_yaml(spec: MetricViewSpec) -> str:
                 item.pop("synonyms", None)
             if not item.get("window"):
                 item.pop("window", None)
-    if "joins" in payload:
-        for join_item in payload["joins"]:
-            if not join_item.get("joins"):
-                join_item.pop("joins", None)
+    for join_item in payload.get("joins", []):
+        if not join_item.get("joins"):
+            join_item.pop("joins", None)
 
     yaml_writer = YAML()
     yaml_writer.default_flow_style = False

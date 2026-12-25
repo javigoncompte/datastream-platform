@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from ruamel.yaml import YAML
+from ruamel.yaml import YAML, YAMLError
 
 from dataplatform.core.exceptions import PlatformConfigError
 from dataplatform.core.platform_config import PlatformConfig, load_platform_config
@@ -228,16 +228,67 @@ def discover_metric_view_configs(repo_root: Path) -> list[Path]:
     return metric_files
 
 
+def validate_metric_view_joins(
+    joins: Any,
+    relpath: str,
+) -> list[ValidationIssue]:
+    """Validate join predicates and cardinality in a Metric View YAML document."""
+    issues: list[ValidationIssue] = []
+    for join in joins or []:
+        if not isinstance(join, dict):
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="METRIC_VIEW_YAML_INVALID",
+                    path=relpath,
+                    message="Each Metric View join entry must be a mapping.",
+                )
+            )
+            continue
+
+        join_name = join.get("name", "<unnamed>")
+        if bool(join.get("on")) == bool(join.get("using")):
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="METRIC_VIEW_JOIN_INVALID",
+                    path=relpath,
+                    message=(
+                        f"Join '{join_name}' must define "
+                        "either 'on' or 'using', not both or neither."
+                    ),
+                )
+            )
+
+        cardinality = join.get("cardinality")
+        if (
+            cardinality is not None
+            and cardinality not in VALID_METRIC_VIEW_CARDINALITIES
+        ):
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="METRIC_VIEW_JOIN_INVALID",
+                    path=relpath,
+                    message=(
+                        f"Join '{join_name}' has invalid "
+                        f"cardinality {cardinality!r}; expected one of "
+                        f"{sorted(VALID_METRIC_VIEW_CARDINALITIES)}."
+                    ),
+                )
+            )
+    return issues
+
+
 def validate_metric_view_yaml(
     metric_path: Path,
     relpath: str,
 ) -> list[ValidationIssue]:
     """Validate a Unity Catalog Metric View YAML 1.1 specification."""
-    issues: list[ValidationIssue] = []
     yaml_parser = YAML(typ="safe")
     try:
         raw_data: Any = yaml_parser.load(metric_path.read_text(encoding="utf-8"))
-    except Exception as exc:
+    except (YAMLError, OSError) as exc:
         return [
             ValidationIssue(
                 severity="error",
@@ -257,6 +308,7 @@ def validate_metric_view_yaml(
             )
         ]
 
+    issues: list[ValidationIssue] = []
     version = str(raw_data.get("version", "")).strip()
     if version != "1.1":
         issues.append(
@@ -264,7 +316,7 @@ def validate_metric_view_yaml(
                 severity="error",
                 code="METRIC_VIEW_VERSION_UNSUPPORTED",
                 path=relpath,
-                message=(f"Metric View version must be '1.1' (got {version!r})."),
+                message=f"Metric View version must be '1.1' (got {version!r}).",
             )
         )
 
@@ -314,49 +366,7 @@ def validate_metric_view_yaml(
                     )
                 )
 
-    for join in raw_data.get("joins") or []:
-        if not isinstance(join, dict):
-            issues.append(
-                ValidationIssue(
-                    severity="error",
-                    code="METRIC_VIEW_YAML_INVALID",
-                    path=relpath,
-                    message="Each Metric View join entry must be a mapping.",
-                )
-            )
-            continue
-        has_on = bool(join.get("on"))
-        has_using = bool(join.get("using"))
-        if has_on == has_using:
-            issues.append(
-                ValidationIssue(
-                    severity="error",
-                    code="METRIC_VIEW_JOIN_INVALID",
-                    path=relpath,
-                    message=(
-                        f"Join '{join.get('name', '<unnamed>')}' must define "
-                        "either 'on' or 'using', not both or neither."
-                    ),
-                )
-            )
-        cardinality = join.get("cardinality")
-        if (
-            cardinality is not None
-            and cardinality not in VALID_METRIC_VIEW_CARDINALITIES
-        ):
-            issues.append(
-                ValidationIssue(
-                    severity="error",
-                    code="METRIC_VIEW_JOIN_INVALID",
-                    path=relpath,
-                    message=(
-                        f"Join '{join.get('name', '<unnamed>')}' has invalid "
-                        f"cardinality {cardinality!r}; expected one of "
-                        f"{sorted(VALID_METRIC_VIEW_CARDINALITIES)}."
-                    ),
-                )
-            )
-
+    issues.extend(validate_metric_view_joins(raw_data.get("joins"), relpath))
     return issues
 
 
