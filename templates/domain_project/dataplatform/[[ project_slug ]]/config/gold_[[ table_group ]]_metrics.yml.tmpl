@@ -1,0 +1,20 @@
+version: "1.1"
+source: "silver.[[ domain ]].[[ table_group ]]"
+comment: "Governed Unity Catalog Metric View for [[ domain ]].[[ table_group ]]."
+fields:
+  - name: status
+    expr: status
+    display_name: "Status"
+    synonyms:
+      - "record status"
+measures:
+  - name: total_records
+    expr: "COUNT(1)"
+    display_name: "Total Records"
+    comment: "Count of cleansed Silver records."
+    synonyms:
+      - "record count"
+  - name: distinct_records
+    expr: "COUNT(DISTINCT record_id)"
+    display_name: "Distinct Records"
+    comment: "Distinct business keys in silver.[[ domain ]].[[ table_group ]]."

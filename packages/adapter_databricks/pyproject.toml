@@ -8,8 +8,8 @@ requires-python = ">=3.12"
 dynamic = ["una"]
 dependencies = [
     "core",
-    "databricks-connect~=16.4.1",
-    "databricks-sdk~=0.65.0",
+    "databricks-connect~=19.4.0; python_version == '3.12'",
+    "databricks-sdk>=0.180.0",
     "databricks-sqlalchemy~=2.0.7",
     "narwhals>=1.40.0",
     "pydantic>=2.11.0",
@@ -24,6 +24,7 @@ ml = [
     "databricks-feature-engineering>=0.12.1",
     "mlflow[databricks]>=2.22.0",
 ]
+zerobus = ["databricks-zerobus-ingest-sdk>=1.12.0"]
 
 [project.entry-points."dataplatform.table_stores"]
 databricks = "dataplatform.adapter_databricks.databricks_table_store:create_databricks_table_store"

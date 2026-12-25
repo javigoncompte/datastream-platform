@@ -31,6 +31,8 @@ source_profile:
     - airbyte
     - debezium
     - change_feed
+    - lakeflow_connect
+    - zerobus
   default: raw
 
 orchestrator:
@@ -42,7 +44,34 @@ orchestrator:
     - databricks_bundles
   default: none
 
+trigger_type:
+  type: str
+  help: "Lakeflow Jobs trigger type when orchestrator is databricks_bundles"
+  choices:
+    - table_update
+    - file_arrival
+    - job_completion
+    - schedule
+    - none
+  default: "[[ 'table_update' if orchestrator == 'databricks_bundles' else 'none' ]]"
+
+bronze_connector:
+  type: str
+  help: "Optional managed Databricks Bronze ingestion scaffold"
+  choices:
+    - none
+    - lakeflow_connect
+    - zerobus
+  default: none
+
+include_metric_view:
+  type: bool
+  help: "Scaffold a Unity Catalog Metric View (YAML 1.1) config for Gold analytics"
+  default: "[[ orchestrator == 'databricks_bundles' ]]"
+
 _exclude:
   - copier.yml
   - "[% if orchestrator != 'databricks_bundles' %]resources[% endif %]"
   - "[% if orchestrator != 'github_actions' %].github[% endif %]"
+  - "[% if bronze_connector != 'lakeflow_connect' %]resources/*_bronze_connector.yml[% endif %]"
+  - "[% if not include_metric_view %]dataplatform/*/config/gold_*_metrics.yml[% endif %]"

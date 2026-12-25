@@ -139,7 +139,10 @@ def new_domain(
         str,
         typer.Option(
             "--source-profile",
-            help="BYO-Bronze profile: raw, fivetran, airbyte, debezium, change_feed.",
+            help=(
+                "BYO-Bronze profile: raw, fivetran, airbyte, debezium, "
+                "change_feed, lakeflow_connect, or zerobus."
+            ),
         ),
     ] = "raw",
     orchestrator: Annotated[
@@ -147,6 +150,33 @@ def new_domain(
         typer.Option(
             "--orchestrator",
             help="Workflow scaffold: none, github_actions, or databricks_bundles.",
+        ),
+    ] = None,
+    trigger_type: Annotated[
+        str | None,
+        typer.Option(
+            "--trigger-type",
+            help=(
+                "Lakeflow Jobs trigger for databricks_bundles: table_update, "
+                "file_arrival, job_completion, schedule, or none."
+            ),
+        ),
+    ] = None,
+    bronze_connector: Annotated[
+        str,
+        typer.Option(
+            "--bronze-connector",
+            help=(
+                "Optional Databricks Bronze scaffold: none, lakeflow_connect, "
+                "or zerobus."
+            ),
+        ),
+    ] = "none",
+    include_metric_view: Annotated[
+        bool | None,
+        typer.Option(
+            "--include-metric-view/--no-metric-view",
+            help="Scaffold a Unity Catalog Metric View (YAML 1.1) config.",
         ),
     ] = None,
     repo_root: Annotated[
@@ -180,15 +210,22 @@ def new_domain(
 
     domain_template = resolve_domain_template(resolved_root, explicit_template=template)
     destination = resolved_root / "projects" / domain / table_group
+    template_data: dict[str, Any] = {
+        "domain": domain,
+        "table_group": table_group,
+        "source_profile": source_profile,
+        "orchestrator": resolved_orchestrator,
+        "bronze_connector": bronze_connector,
+    }
+    if trigger_type is not None:
+        template_data["trigger_type"] = trigger_type
+    if include_metric_view is not None:
+        template_data["include_metric_view"] = include_metric_view
+
     copier.run_copy(
         src_path=domain_template,
         dst_path=destination,
-        data={
-            "domain": domain,
-            "table_group": table_group,
-            "source_profile": source_profile,
-            "orchestrator": resolved_orchestrator,
-        },
+        data=template_data,
         defaults=True,
         overwrite=overwrite,
     )

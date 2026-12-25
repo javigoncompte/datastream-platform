@@ -23,6 +23,8 @@ class SourceIngestionProfile(StrEnum):
     AIRBYTE = "airbyte"
     DEBEZIUM = "debezium"
     CHANGE_FEED = "change_feed"
+    LAKEFLOW_CONNECT = "lakeflow_connect"
+    ZEROBUS = "zerobus"
 
 
 DEFAULT_INGESTION_METADATA_COLUMNS: tuple[str, ...] = (
@@ -36,6 +38,8 @@ DEFAULT_INGESTION_METADATA_COLUMNS: tuple[str, ...] = (
     "__deleted",
     "__op",
     "__source_ts_ms",
+    "__START_AT",
+    "__END_AT",
     "_change_type",
     "_commit_version",
     "_commit_timestamp",
@@ -65,7 +69,7 @@ def filter_active_bronze_records(
     drop_delete_columns: bool = True,
 ) -> FrameT:
     """Filter soft-deleted or preimage Bronze rows using the source CDC profile."""
-    if profile == SourceIngestionProfile.RAW:
+    if profile in {SourceIngestionProfile.RAW, SourceIngestionProfile.ZEROBUS}:
         return source_df
 
     frame, keep_narwhals = to_narwhals_frame(source_df)
@@ -99,7 +103,10 @@ def filter_active_bronze_records(
             )
             columns_to_drop.append("__op")
 
-    elif profile == SourceIngestionProfile.CHANGE_FEED:
+    elif profile in {
+        SourceIngestionProfile.CHANGE_FEED,
+        SourceIngestionProfile.LAKEFLOW_CONNECT,
+    }:
         for change_col in ("_change_type", "change_type"):
             if change_col in schema:
                 normalized = nw.col(change_col).str.strip_chars().str.to_lowercase()
@@ -107,6 +114,9 @@ def filter_active_bronze_records(
                     nw.col(change_col).is_null()
                     | (~normalized.is_in(["delete", "update_preimage"])).fill_null(True)
                 )
+        if profile == SourceIngestionProfile.LAKEFLOW_CONNECT and "__END_AT" in schema:
+            frame = frame.filter(nw.col("__END_AT").is_null())
+            columns_to_drop.append("__END_AT")
 
     if drop_delete_columns and columns_to_drop:
         frame = frame.drop(columns_to_drop)

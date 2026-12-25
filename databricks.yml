@@ -25,6 +25,30 @@ variables:
   deployment_name:
     description: "The name of the package to build with its parent directory"
     default: "datastream"
+  bronze_catalog:
+    description: "Unity Catalog bronze catalog name for Lakeflow triggers and connectors"
+    default: "bronze"
+    type: string
+  trigger_pause_status:
+    description: "Lakeflow Jobs trigger state (PAUSED in dev, UNPAUSED in prod)"
+    default: "PAUSED"
+    type: string
+  landing_volume_path:
+    description: "Unity Catalog volume root for file_arrival Lakeflow triggers"
+    default: "/Volumes/bronze/landing"
+    type: string
+  source_connection_name:
+    description: "Unity Catalog connection name for Lakeflow Connect pipelines"
+    default: "source_connection"
+    type: string
+  upstream_workspace_id:
+    description: "Workspace ID for cross-workspace job_completion triggers"
+    default: "0"
+    type: string
+  upstream_job_id:
+    description: "Upstream Job ID for job_completion triggers"
+    default: "0"
+    type: string
 experimental:
   python:
     venv_path: .venv

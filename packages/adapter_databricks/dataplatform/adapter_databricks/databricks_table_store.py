@@ -282,6 +282,19 @@ class DatabricksTableStore:
                 },
             )
 
+    def _configure_table_change_tracking(self, fqn: str) -> None:
+        """Enable DBR 19 Auto CDF via row tracking (or legacy CDF fallback)."""
+        if self._options.enable_auto_cdf:
+            self.spark.sql(
+                f"ALTER TABLE {fqn} SET TBLPROPERTIES "
+                "('delta.enableRowTracking' = 'true')"
+            )
+        elif self._options.auto_cdf_fallback_legacy:
+            self.spark.sql(
+                f"ALTER TABLE {fqn} SET TBLPROPERTIES "
+                "('delta.enableChangeDataFeed' = 'true')"
+            )
+
     def write_table(
         self,
         source_df: Any,
@@ -313,6 +326,8 @@ class DatabricksTableStore:
             if write_spec.partition_columns:
                 writer = writer.partitionBy(*write_spec.partition_columns)
             writer.saveAsTable(fqn)
+            if not exists:
+                self._configure_table_change_tracking(fqn)
         elif write_spec.strategy == WriteStrategy.APPEND:
             stamped_df = self._stamp_insert_audit_columns(
                 source_spark_df, write_spec.audit_columns
