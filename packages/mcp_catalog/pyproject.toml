@@ -1,0 +1,35 @@
+[project]
+name = "mcp-catalog"
+version = "0.1.0"
+description = "Multi-catalog read-only MCP server for Local, MotherDuck/DuckLake, Daft/Iceberg, and Databricks Unity Catalog"
+readme = "README.md"
+authors = [{ name = "javigoncompte" }]
+requires-python = ">=3.12"
+dependencies = [
+    "core",
+    "mcp>=2.0.0",
+    "narwhals>=2.0.0",
+]
+
+[project.scripts]
+dp-mcp = "dataplatform.mcp_catalog.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["dataplatform"]
+
+[dependency-groups]
+dev = [
+    "adapter-local",
+    "polars>=1.36.0",
+    "pytest>=8.3.5",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
+]
+
+[tool.uv.sources]
+core = { workspace = true }
+adapter-local = { workspace = true }

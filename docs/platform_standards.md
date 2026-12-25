@@ -117,11 +117,15 @@ repo_root/
 **Example**
 ```python
 # task/membership_task.py  (noun file; thin wrapper)
-from dataplatform.membership.transforms.membership_transform import build_silver_membership
+from dataplatform.membership.transforms.membership_transform import (
+    build_silver_membership,
+)
+
 
 def run_membership_job() -> None:  # verb function
     silver_membership_df = build_silver_membership()
     # write via ManagedTableClient, emit metrics, etc.
+
 
 if __name__ == "__main__":
     run_membership_job()
@@ -136,6 +140,7 @@ from pyspark.sql.functions import col, max as max_, min as min_, coalesce
 from dataplatform.client.managed_table_client import ManagedTableClient
 from dataplatform.core.argparser import get_arguments, is_argument
 from dataplatform.core.logger import get_logger
+
 
 def build_silver_membership() -> DataFrame:
     source_df = read_table("bronze.member.membership")

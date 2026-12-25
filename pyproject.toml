@@ -11,23 +11,25 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "databricks-sdk>=0.56.0",
-    "databricks-bundles==0.257.0",
-    "pytest",
-    "ruff",
+    "databricks-sdk>=0.180.0",
+    "databricks-bundles>=0.257.0",
+    "pytest>=8.3.5",
+    "ruff>=0.17.8",
     "pip>=25.0.1",
     "una>=0.6.1",
     "marimo",
     "uv-dynamic-versioning>=0.8.2",
-    "databricks-connect~=16.4.1",
+    "databricks-connect~=19.4.0; python_version == '3.12'",
     "pyarrow",
-    "ty",
+    "ty>=1.5.0",
     "core",
     "adapter-local",
     "adapter-motherduck",
     "adapter-daft",
     "adapter-databricks",
     "dp-cli",
+    "mcp-catalog",
+    "ai-eval",
     "transformation",
     "evalgen",
 ]
@@ -44,6 +46,8 @@ adapter-motherduck = { workspace = true }
 adapter-daft = { workspace = true }
 adapter-databricks = { workspace = true }
 dp-cli = { workspace = true }
+mcp-catalog = { workspace = true }
+ai-eval = { workspace = true }
 transformation = { workspace = true }
 evalgen = { workspace = true }
 
@@ -123,6 +127,11 @@ extend-select = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["dataplatform"]
+
+[tool.ruff.lint.per-file-ignores]
+"packages/evalgen/dataplatform/evalgen/evalgen_prompt.py" = ["E501"]
+"packages/evalgen/dataplatform/evalgen/marimo_notebooks/*.py" = ["B018", "E501", "N803", "N806"]
+"platform/cursor_rules_eval.py" = ["B018", "E501", "F841", "N803"]
 
 [tool.pytest.ini_options]
 pythonpath = ["libs/*", "packages/*", "platform/*", "apps/*"]

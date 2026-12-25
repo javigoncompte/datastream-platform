@@ -10,11 +10,7 @@ wheel = next(Path("dist").glob("*.whl"))
 
 
 def load_resources(bundle: Bundle) -> Resources:
-    """
-    'load_resources' function is referenced in databricks.yml and is responsible for loading
-    bundle resources defined in Python code. This function is called by Databricks CLI during
-    bundle deployment. After deployment, this function is not used.
-    """
+    """Load bundle resources defined in Python code during Databricks CLI deployment."""
 
     namespace = "dataplatform"
     variables = bundle.variables

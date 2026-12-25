@@ -120,7 +120,10 @@ def invoke_cursor_agent(
             content="",
             model=model,
             success=False,
-            error="cursor-agent CLI not found. Run: cursor-agent install-shell-integration",
+            error=(
+                "cursor-agent CLI not found. "
+                "Run: cursor-agent install-shell-integration"
+            ),
         )
 
 

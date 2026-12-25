@@ -12,6 +12,8 @@ dependencies = [
     "transformation",
     "adapter-local",
     "dp-cli",
+    "mcp-catalog",
+    "ai-eval",
 {% if engine == "motherduck" %}
     "adapter-motherduck",
 {% elif engine == "daft" %}
@@ -24,8 +26,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8.3.5",
-    "ruff>=0.14.10",
-    "ty>=0.0.5",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
     "polars>=1.36.1",
 ]
 
@@ -40,6 +42,8 @@ core = { workspace = true }
 transformation = { workspace = true }
 adapter-local = { workspace = true }
 dp-cli = { workspace = true }
+mcp-catalog = { workspace = true }
+ai-eval = { workspace = true }
 {% if engine == "motherduck" -%}
 adapter-motherduck = { workspace = true }
 {% elif engine == "daft" -%}

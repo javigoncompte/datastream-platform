@@ -1,12 +1,12 @@
 """Tests for evalgen.scores module."""
 
 import pytest
-from unittest.mock import patch
+
 from dataplatform.evalgen.scores import (
-    get_f1_score,
-    get_cohen_kappa_score,
-    get_matthews_corrcoef,
     get_accuracy_score,
+    get_cohen_kappa_score,
+    get_f1_score,
+    get_matthews_corrcoef,
 )
 
 
@@ -18,15 +18,15 @@ class TestScoresFunctions:
         # Perfect agreement
         self.perfect_labels = [1, 1, 0, 0, 1]
         self.perfect_predictions = [1, 1, 0, 0, 1]
-        
+
         # Moderate agreement
         self.moderate_expert = [1, 1, 0, 0, 1, 0, 1]
         self.moderate_llm = [1, 0, 0, 1, 1, 0, 0]
-        
+
         # No agreement
         self.no_agreement_expert = [1, 1, 1, 1]
         self.no_agreement_llm = [0, 0, 0, 0]
-        
+
         # Edge case - all same class
         self.all_ones_expert = [1, 1, 1, 1]
         self.all_ones_llm = [1, 1, 1, 1]
@@ -67,6 +67,7 @@ class TestScoresFunctions:
         # When all labels are the same, sklearn returns NaN for Cohen's Kappa
         # This is expected behavior as the score is undefined in this case
         import math
+
         assert math.isnan(score) or score == 1.0
         assert isinstance(score, float)
 
@@ -108,9 +109,9 @@ class TestScoresFunctions:
 
     def test_empty_lists_behavior(self):
         """Test behavior with empty lists - sklearn returns 0.0 with warnings."""
-        import warnings
         import math
-        
+        import warnings
+
         # sklearn doesn't raise ValueError for empty lists, behavior varies by metric
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -125,25 +126,30 @@ class TestScoresFunctions:
         """Test that mismatched length lists raise appropriate errors."""
         short_list = [1, 0]
         long_list = [1, 0, 1, 0]
-        
+
         with pytest.raises(ValueError):
             get_f1_score(short_list, long_list)
-        
+
         with pytest.raises(ValueError):
             get_cohen_kappa_score(short_list, long_list)
-        
+
         with pytest.raises(ValueError):
             get_matthews_corrcoef(short_list, long_list)
-        
+
         with pytest.raises(ValueError):
             get_accuracy_score(short_list, long_list)
 
-    @pytest.mark.parametrize("expert_labels,llm_labels,expected_accuracy", [
-        ([1, 1, 0, 0], [1, 1, 0, 0], 1.0),
-        ([1, 0, 1, 0], [1, 1, 1, 1], 0.5),
-        ([0, 0, 0, 0], [1, 1, 1, 1], 0.0),
-    ])
-    def test_accuracy_score_parametrized(self, expert_labels, llm_labels, expected_accuracy):
+    @pytest.mark.parametrize(
+        "expert_labels,llm_labels,expected_accuracy",
+        [
+            ([1, 1, 0, 0], [1, 1, 0, 0], 1.0),
+            ([1, 0, 1, 0], [1, 1, 1, 1], 0.5),
+            ([0, 0, 0, 0], [1, 1, 1, 1], 0.0),
+        ],
+    )
+    def test_accuracy_score_parametrized(
+        self, expert_labels, llm_labels, expected_accuracy
+    ):
         """Test accuracy score with parametrized inputs."""
         score = get_accuracy_score(expert_labels, llm_labels)
         assert score == expected_accuracy

@@ -1,0 +1,33 @@
+[project]
+name = "ai-eval"
+version = "0.1.0"
+description = "Deterministic coding-agent compliance gate and rule evaluation harness"
+readme = "README.md"
+authors = [{ name = "javigoncompte" }]
+requires-python = ">=3.12"
+dependencies = [
+    "core",
+    "pydantic>=2.11.0",
+    "rich>=13.9.0",
+    "typer>=0.15.0",
+]
+
+[project.scripts]
+dp-eval = "dataplatform.ai_eval.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["dataplatform"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.5",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
+]
+
+[tool.uv.sources]
+core = { workspace = true }

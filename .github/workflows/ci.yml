@@ -1,0 +1,165 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+      - feature/*
+      - fix/*
+      - task/*
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  lint-typecheck-compliance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.14.0"
+
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+
+      - name: Sync SDK packages
+        run: >-
+          uv sync --frozen
+          --package core
+          --package adapter-local
+          --package transformation
+          --package adapter-motherduck
+          --package adapter-daft
+          --package adapter-databricks
+          --package dp-cli
+          --package mcp-catalog
+          --package ai-eval
+
+      - name: Ruff check
+        run: uv run --no-sync ruff check . --config ./pyproject.toml
+
+      - name: Ruff format check
+        run: uv run --no-sync ruff format --check . --config ./pyproject.toml
+
+      - name: ty type check
+        run: >-
+          uv run --no-sync ty check
+          packages/core
+          packages/adapter_local
+          packages/transformation
+          packages/adapter_motherduck
+          packages/adapter_daft
+          packages/adapter_databricks
+          packages/cli
+          packages/mcp_catalog
+          packages/ai_eval
+          examples/connectors
+
+      - name: AI compliance gate
+        run: uv run --no-sync dp-eval check .
+
+      - name: Validate and audit platform
+        run: |
+          uv run --no-sync dp validate
+          uv run --no-sync dp audit --min-score 90
+
+  test-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.14.0"
+
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+
+      - name: Sync SDK packages
+        run: >-
+          uv sync --frozen
+          --package core
+          --package adapter-local
+          --package transformation
+          --package adapter-motherduck
+          --package adapter-daft
+          --package adapter-databricks
+          --package dp-cli
+          --package mcp-catalog
+          --package ai-eval
+
+      - name: Run multi-engine pytest suite
+        run: >-
+          uv run --no-sync pytest -v
+          packages/core/tests
+          packages/adapter_local/tests
+          packages/transformation/tests
+          packages/adapter_motherduck/tests
+          packages/adapter_daft/tests
+          packages/adapter_databricks/tests
+          packages/cli/tests
+          packages/mcp_catalog/tests
+          packages/ai_eval/tests
+
+  copier-render-matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: motherduck
+            catalog: ducklake
+            orchestrator: github_actions
+          - engine: daft
+            catalog: s3_tables
+            orchestrator: github_actions
+          - engine: databricks
+            catalog: unity_catalog
+            orchestrator: databricks_bundles
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.14.0"
+
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+
+      - name: Sync CLI and Local adapter
+        run: >-
+          uv sync --frozen
+          --package core
+          --package adapter-local
+          --package transformation
+          --package dp-cli
+          --package mcp-catalog
+          --package ai-eval
+
+      - name: Render customer repo, scaffold domain, validate, audit, and test
+        run: |
+          TARGET="/tmp/customer-${{ matrix.engine }}"
+          uv run --no-sync dp init "$TARGET" \
+            --template . \
+            --name "acme-${{ matrix.engine }}" \
+            --engine "${{ matrix.engine }}" \
+            --catalog "${{ matrix.catalog }}" \
+            --defaults
+          uv run --no-sync dp new-domain billing invoices \
+            --source-profile fivetran \
+            --orchestrator "${{ matrix.orchestrator }}" \
+            --repo-root "$TARGET"
+          uv run --no-sync dp validate "$TARGET"
+          uv run --no-sync dp audit "$TARGET" --min-score 90
+          uv run --no-sync dp-eval check "$TARGET"
+          PYTHONPATH="$TARGET/projects/billing/invoices" \
+            uv run --no-sync pytest -q \
+            "$TARGET/projects/billing/invoices/tests/test_silver_invoices.py"
