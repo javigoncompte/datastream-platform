@@ -1,0 +1,39 @@
+[project]
+name = "adapter-motherduck"
+version = "0.1.0"
+description = "MotherDuck, DuckLake, and DuckDB Iceberg REST TableStore adapter"
+readme = "README.md"
+authors = [{ name = "javigoncompte" }]
+requires-python = ">=3.12"
+dynamic = ["una"]
+dependencies = [
+    "core",
+    "duckdb>=1.5.2",
+    "narwhals>=1.40.0",
+    "pyarrow>=18.0.0",
+]
+
+[project.entry-points."dataplatform.table_stores"]
+motherduck = "dataplatform.adapter_motherduck.motherduck_table_store:create_motherduck_table_store"
+ducklake = "dataplatform.adapter_motherduck.motherduck_table_store:create_motherduck_table_store"
+
+[build-system]
+requires = ["hatchling", "hatch-una"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "polars>=1.30.0",
+    "pytest>=8.3.5",
+    "ruff",
+    "ty",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.hooks.una-build]
+[tool.hatch.metadata.hooks.una-meta]
+
+[tool.uv.sources]
+core = { workspace = true }
