@@ -1,17 +1,16 @@
 [project]
 name = "transformation"
-version = "0.0.0"
-description = "DataPlatform internal transformation lib"
+version = "0.1.0"
+description = "Engine-agnostic Narwhals transformation, BYO-Bronze profiles, and quarantine QA library"
 readme = "README.md"
 authors = [{ name = "javigoncompte" }]
 requires-python = ">=3.12"
 dynamic = ["una"]
 dependencies = [
-    "client",
     "core",
-    "ruamel-yaml",
-    "paramiko",
-    "databricks-sdk~=0.65.0",
+    "narwhals>=1.40.0",
+    "pydantic>=2.11.0",
+    "ruamel-yaml>=0.18.14",
 ]
 
 [build-system]
@@ -19,7 +18,15 @@ requires = ["hatchling", "hatch-una"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
-dev = []
+dev = [
+    "adapter-local",
+    "duckdb>=1.2.0",
+    "polars>=1.30.0",
+    "pyarrow>=18.0.0",
+    "pytest>=8.3.5",
+    "ruff",
+    "ty",
+]
 
 [tool.hatch.metadata]
 allow-direct-references = true
@@ -29,4 +36,4 @@ allow-direct-references = true
 
 [tool.uv.sources]
 core = { workspace = true }
-client = { workspace = true }
+adapter-local = { workspace = true }
