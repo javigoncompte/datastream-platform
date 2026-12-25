@@ -1,19 +1,15 @@
 [project]
 name = "core"
-version = "0.0.0"
-description = "DataPlatform internal core lib"
+version = "0.1.0"
+description = "Zero-cloud core contracts, config, and plugin registry for DataPlatform"
 readme = "README.md"
 authors = [{ name = "javigoncompte" }]
 requires-python = ">=3.12"
 dynamic = ["una"]
 dependencies = [
-    "databricks-connect~=16.4.1",
-    "databricks-sdk~=0.65.0",
-    "mlflow[databricks]>=3.1.1",
-    "polars",
-    "boto3>=1.40.20",
+    "narwhals>=1.40.0",
+    "pydantic>=2.11.0",
 ]
-
 
 [build-system]
 requires = ["hatchling", "hatch-una"]
@@ -21,11 +17,9 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
-    "core",
-    "databricks-labs-pytester>=0.7.2",
-    "lightgbm>=4.6.0",
     "pytest>=8.3.5",
-    "python-dotenv>=1.1.1",
+    "ruff",
+    "ty",
 ]
 
 [tool.hatch.metadata]

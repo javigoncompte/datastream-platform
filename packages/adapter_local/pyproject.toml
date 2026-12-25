@@ -1,0 +1,38 @@
+[project]
+name = "adapter-local"
+version = "0.1.0"
+description = "Zero-cloud local DuckDB and Polars TableStore adapter for DataPlatform"
+readme = "README.md"
+authors = [{ name = "javigoncompte" }]
+requires-python = ">=3.12"
+dynamic = ["una"]
+dependencies = [
+    "core",
+    "duckdb>=1.2.0",
+    "narwhals>=1.40.0",
+    "polars>=1.30.0",
+    "pyarrow>=18.0.0",
+]
+
+[project.entry-points."dataplatform.table_stores"]
+local = "dataplatform.adapter_local.local_table_store:create_local_table_store"
+
+[build-system]
+requires = ["hatchling", "hatch-una"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.5",
+    "ruff",
+    "ty",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.hooks.una-build]
+[tool.hatch.metadata.hooks.una-meta]
+
+[tool.uv.sources]
+core = { workspace = true }
