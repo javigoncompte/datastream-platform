@@ -1,274 +1,289 @@
-from typing import Any, Dict, Optional
+"""Engine-agnostic Narwhals cleansing and standardization transforms."""
 
-from pyspark.sql import DataFrame
-from pyspark.sql.functions import (
-    col,
-    lit,
-    lower,
-    regexp_replace,
-    trim,
-    upper,
-    when,
-)
-from dataplatform.client.managed_table_client import ManagedTableClient
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any, TypeVar
+
+import narwhals as nw
+
 from dataplatform.core.argparser import is_argument
 from dataplatform.core.logger import get_logger
+from dataplatform.transformation.config_reader import (
+    ColumnRenameRule,
+    DateStandardizationRule,
+    TableTransformConfig,
+)
+from dataplatform.transformation.deduper import deduplicate_frame
+from dataplatform.transformation.frame_bridge import (
+    from_narwhals_frame,
+    to_narwhals_frame,
+)
+from dataplatform.transformation.source_profiles import (
+    DEFAULT_INGESTION_METADATA_COLUMNS,
+    filter_active_bronze_records,
+)
 
 logger = get_logger(__name__)
 
+FrameT = TypeVar("FrameT")
 
-def clean(df: DataFrame):
-    """
-    Cleans the DataFrame by trimming whitespace and replacing empty strings with
-    None for non-CDC metadata string columns.
 
-    Args:
-        df (DataFrame): Input DataFrame to be cleaned
+def clean_string_columns(source_df: FrameT) -> FrameT:
+    """Trim whitespace and convert empty string cells to null across string columns."""
+    frame, keep_narwhals = to_narwhals_frame(source_df)
+    schema = frame.collect_schema()
 
-    Returns:
-        DataFrame: Cleaned DataFrame
-    """
-    processed_columns = []
-
-    for field in df.schema.fields:
-        if field.dataType.typeName() == "string":
-            cleaned_col = (
-                when(
-                    trim(col(field.name)).isNull() | (trim(col(field.name)) == ""),
-                    None,
-                )
-                .otherwise(trim(col(field.name)))
-                .alias(field.name)
+    expressions: list[nw.Expr] = []
+    for column_name, dtype in schema.items():
+        if dtype == nw.String:
+            stripped = nw.col(column_name).str.strip_chars()
+            expressions.append(
+                nw
+                .when(stripped.is_null() | (stripped == ""))
+                .then(nw.lit(None, dtype=nw.String))
+                .otherwise(stripped)
+                .alias(column_name)
             )
-            processed_columns.append(cleaned_col)
         else:
-            processed_columns.append(field.name)
+            expressions.append(nw.col(column_name))
 
-    return df.select(*processed_columns)
-
-
-def filter(df: DataFrame):
-    """
-    Filters out deleted records based on the _fivetran_deleted flag
-
-    Args:
-        df (DataFrame): Input DataFrame containing _fivetran_deleted column
-
-    Returns:
-        DataFrame: Filtered DataFrame with only non-deleted records
-    """
-    if "_fivetran_deleted" in df.columns:
-        df = df.filter(df["_fivetran_deleted"] == "false").drop("_fivetran_deleted")
-    return df
+    cleaned_frame = frame.select(expressions) if expressions else frame
+    return from_narwhals_frame(cleaned_frame, source_df, keep_narwhals=keep_narwhals)
 
 
-def normalize_column_values(df: DataFrame, columns: list):
-    """
-    This is meant for fields that are going to be used for joins and filters.
-    Normalizes the values of specified columns by converting them
-    to lowercase and replacing all non-alphanumeric characters with
-    a single underscore
-
-    Args:
-        df (DataFrame): Input DataFrame to be normalized
-        columns (list): List of column names to be normalized
-
-    Returns:
-        DataFrame: Normalized DataFrame
-    """
-    for column in columns:
-        if df.schema[column].dataType.typeName() == "string":
-            # Convert to lowercase and replace all non-alphanumeric chars
-            # with single underscore
-            non_alphanumeric_pattern = r"[^a-zA-Z0-9]"
-
-            # Apply the transformations: first , then replace non-alphanumeric
-            df = df.withColumn(
-                column,
-                regexp_replace(trim(lower(df[column])), non_alphanumeric_pattern, "_"),
-            )
-
-    return df
-
-
-def standardize_date_columns(df: DataFrame, columns: list[dict]) -> DataFrame:
-    """
-    Standardize date columns by:
-    1. Renaming original column to new_name_timestamp
-    2. Creating new_name_date column cast to date type
-
-    Args:
-        df: Input DataFrame
-        columns: List of dictionaries containing original_name and new_name
-        mappings
-
-    Returns:
-        DataFrame with standardized date columns
-    """
-    if not columns or columns == [None]:
-        return df
-
-    for column in columns:
-        if df.schema[column["original_name"]].dataType.typeName() != "timestamp":
-            raise ValueError(
-                f"Only timestamp type columns can be standardized. "
-                f"Column {column['original_name']} must be timestamp type"
-            )
-
-        original_name = column["original_name"]
-        new_name = column["new_name"]
-
-        if new_name == "created":
-            df = df.drop("created_timestamp")
-
-        # First rename to timestamp column
-        df = df.withColumnRenamed(original_name, f"{new_name}_timestamp")
-
-        # Create date column from timestamp
-        df = df.withColumn(f"{new_name}_date", df[f"{new_name}_timestamp"].cast("date"))
-
-    return df
-
-
-def uppercase_alpha_columns(df: DataFrame, column_names: list[str]) -> DataFrame:
-    """
-    Uppercases the specified columns in the DataFrame if they should contain
-    only alphabetic characters.
-
-    Args:
-        df (DataFrame): The input DataFrame.
-        column_names (list[str]): The list of column names to be uppercased.
-
-    Returns:
-        DataFrame: The DataFrame with the specified columns uppercased if they
-                   contain only alphabetic characters.
-    """
-    for column_name in column_names:
-        df = df.withColumn(
-            column_name,
-            when(
-                df[column_name].isNotNull()
-                & (regexp_replace(df[column_name], "[^A-Za-z]", "") == df[column_name]),
-                upper(df[column_name]),
-            ).otherwise(None),
-        )
-    return df
-
-
-def order_columns(df: DataFrame, columns: list):
-    """
-    Orders the columns of a DataFrame based on the order
-    specified in the config and then alphabetically
-
-    Args:
-        df (DataFrame): Input DataFrame to be ordered
-        columns (list): List of column names to be ordered
-
-    Returns:
-        DataFrame: Ordered DataFrame
-    """
-    all_columns = df.columns
-
-    ordered_columns = [col for col in columns if col in all_columns]
-    fivetran_columns = [
-        col for col in all_columns if col in ["_fivetran_deleted", "_fivetran_synced"]
-    ]
-
-    remaining_columns = [
-        col for col in all_columns if col not in columns and col not in fivetran_columns
-    ]
-
-    # Sort remaining columns alphabetically
-    remaining_columns.sort()
-
-    final_column_order = ordered_columns + remaining_columns + fivetran_columns
-
-    return df.select(final_column_order)
-
-
-def select_columns(df: DataFrame, columns: list):
-    """
-    Selects specified columns from the DataFrame.
-    If columns is empty, all columns will be selected.
-
-    Args:
-        df (DataFrame): Input DataFrame to be modified
-        columns (list): List of column names to be selected. Use empty list []
-                        to select all columns.
-
-    Returns:
-        DataFrame: DataFrame with only the specified columns
-    """
-    if not columns:  # If empty list, select all columns
-        selected_columns = df.columns
-    else:
-        selected_columns = [col for col in columns if col in df.columns]
-    return df.select(selected_columns)
-
-
-def rename_columns(df: DataFrame, columns: list[dict]) -> DataFrame:
-    """
-    Rename columns in the DataFrame based on the mapping provided
-
-    Args:
-        df: Input DataFrame
-        columns: List of dictionaries containing original_name and new_name
-        mappings
-
-    Returns:
-        DataFrame with renamed columns
-    """
+def normalize_column_values(
+    source_df: FrameT,
+    columns: Sequence[str],
+) -> FrameT:
+    """Lowercase and replace non-alphanumeric runs with underscores on string cols."""
     if not columns:
-        return df
+        return source_df
 
-    for column in columns:
-        df = df.withColumnRenamed(column["original_name"], column["new_name"])
+    frame, keep_narwhals = to_narwhals_frame(source_df)
+    schema = frame.collect_schema()
 
-    return df
-
-
-def rename_columns_to_snake_case(df: DataFrame, columns: list[str]) -> DataFrame:
-    """
-    Rename columns to snake_case
-    """
-    return df.toDF(*[col.replace(" ", "_").lower() for col in df.columns])
-
-
-def transform_has_to_bool(df: DataFrame, columns: list[tuple[str, str]]) -> DataFrame:
-    """
-    Converts specified string columns in a DataFrame to boolean columns based
-    on the presence of a given substring.
-
-    For each (column_name, match_string) tuple in `columns`, the function sets
-    the column to True if the value contains
-    the `match_string` (case-insensitive), otherwise sets it to False.
-
-        df (DataFrame): The input Spark DataFrame.
-        columns (list[tuple[str, str]]): A list of tuples, each containing the
-                                         column name and the substring to match.
-
-        DataFrame: A new DataFrame with the specified columns converted to
-                   boolean values.
-    """
-    for column in columns:
-        df = df.withColumn(
-            column[0],
-            when(
-                upper(col(column[0])).contains(column[1].upper()),
-                lit(True),
+    expressions: list[nw.Expr] = []
+    for column_name in columns:
+        if column_name not in schema:
+            raise ValueError(f"Cannot normalize missing column '{column_name}'.")
+        if schema[column_name] == nw.String:
+            expressions.append(
+                nw
+                .col(column_name)
+                .str.to_lowercase()
+                .str.strip_chars()
+                .str.replace_all(r"[^a-zA-Z0-9]", "_")
+                .alias(column_name)
             )
-            .otherwise(False)
-            .cast("boolean"),
+
+    updated_frame = frame.with_columns(expressions) if expressions else frame
+    return from_narwhals_frame(updated_frame, source_df, keep_narwhals=keep_narwhals)
+
+
+def standardize_date_columns(
+    source_df: FrameT,
+    rules: Sequence[DateStandardizationRule | Mapping[str, str]],
+) -> FrameT:
+    """Rename timestamp columns to <new_name>_timestamp and add <new_name>_date."""
+    if not rules:
+        return source_df
+
+    frame, keep_narwhals = to_narwhals_frame(source_df)
+
+    for raw_rule in rules:
+        if isinstance(raw_rule, DateStandardizationRule):
+            original_name = raw_rule.original_name
+            new_name = raw_rule.new_name
+        else:
+            original_name = raw_rule["original_name"]
+            new_name = raw_rule["new_name"]
+
+        schema = frame.collect_schema()
+        if original_name not in schema:
+            raise ValueError(
+                f"Cannot standardize missing timestamp column '{original_name}'."
+            )
+        dtype = schema[original_name]
+        if not isinstance(dtype, nw.Datetime):
+            raise ValueError(
+                "Only timestamp (Datetime) columns can be standardized. "
+                f"Column '{original_name}' has dtype '{dtype}'."
+            )
+
+        timestamp_col = f"{new_name}_timestamp"
+        date_col = f"{new_name}_date"
+
+        if timestamp_col in schema and timestamp_col != original_name:
+            frame = frame.drop([timestamp_col])
+        if original_name != timestamp_col:
+            frame = frame.rename({original_name: timestamp_col})
+
+        frame = frame.with_columns(nw.col(timestamp_col).cast(nw.Date).alias(date_col))
+
+    return from_narwhals_frame(frame, source_df, keep_narwhals=keep_narwhals)
+
+
+def uppercase_alpha_columns(
+    source_df: FrameT,
+    column_names: Sequence[str],
+) -> FrameT:
+    """Uppercase non-empty alphabetic-only string values, nulling invalid values."""
+    if not column_names:
+        return source_df
+
+    frame, keep_narwhals = to_narwhals_frame(source_df)
+    schema = frame.collect_schema()
+
+    expressions: list[nw.Expr] = []
+    for column_name in column_names:
+        if column_name not in schema:
+            raise ValueError(f"Cannot uppercase missing column '{column_name}'.")
+        col_expr = nw.col(column_name)
+        is_alpha_only = (
+            (~col_expr.is_null())
+            & (col_expr != "")
+            & (col_expr.str.replace_all(r"[^A-Za-z]", "") == col_expr)
         )
-    return df
+        expressions.append(
+            nw
+            .when(is_alpha_only)
+            .then(col_expr.str.to_uppercase())
+            .otherwise(nw.lit(None, dtype=nw.String))
+            .alias(column_name)
+        )
+
+    updated_frame = frame.with_columns(expressions)
+    return from_narwhals_frame(updated_frame, source_df, keep_narwhals=keep_narwhals)
 
 
-def get_cdc_columns(args: list[str]) -> list[str]:
-    """
-    Returns the appropriate list of additional columns based on the load type.
-    """
-    is_bulk_load = is_argument(args, "bulk_load")
-    is_history = is_argument(args, "history")
+def order_columns(
+    source_df: FrameT,
+    priority_columns: Sequence[str],
+    *,
+    metadata_columns: Sequence[str] = DEFAULT_INGESTION_METADATA_COLUMNS,
+) -> FrameT:
+    """Order columns by priority list, then alphabetically, with metadata last."""
+    frame, keep_narwhals = to_narwhals_frame(source_df)
+    all_columns = list(frame.collect_schema().names())
+
+    priority_set = set(priority_columns)
+    metadata_set = set(metadata_columns)
+
+    ordered_priority = [col for col in priority_columns if col in all_columns]
+    trailing_metadata = [
+        col for col in all_columns if col in metadata_set and col not in priority_set
+    ]
+    remaining_columns = sorted(
+        col
+        for col in all_columns
+        if col not in priority_set and col not in metadata_set
+    )
+
+    final_order = ordered_priority + remaining_columns + trailing_metadata
+    ordered_frame = frame.select(final_order)
+    return from_narwhals_frame(ordered_frame, source_df, keep_narwhals=keep_narwhals)
+
+
+def select_columns(
+    source_df: FrameT,
+    columns: Sequence[str],
+) -> FrameT:
+    """Select specified columns present on the frame, or all columns if empty."""
+    if not columns:
+        return source_df
+
+    frame, keep_narwhals = to_narwhals_frame(source_df)
+    available = set(frame.collect_schema().names())
+
+    seen: set[str] = set()
+    selected: list[str] = []
+    for column_name in columns:
+        if column_name in available and column_name not in seen:
+            selected.append(column_name)
+            seen.add(column_name)
+
+    selected_frame = frame.select(selected)
+    return from_narwhals_frame(selected_frame, source_df, keep_narwhals=keep_narwhals)
+
+
+def rename_columns(
+    source_df: FrameT,
+    rules: Sequence[ColumnRenameRule | Mapping[str, str]],
+) -> FrameT:
+    """Rename columns according to explicit original_name -> new_name rules."""
+    if not rules:
+        return source_df
+
+    frame, keep_narwhals = to_narwhals_frame(source_df)
+    schema = frame.collect_schema()
+
+    rename_mapping: dict[str, str] = {}
+    for raw_rule in rules:
+        if isinstance(raw_rule, ColumnRenameRule):
+            original_name = raw_rule.original_name
+            new_name = raw_rule.new_name
+        else:
+            original_name = raw_rule["original_name"]
+            new_name = raw_rule["new_name"]
+
+        if original_name not in schema:
+            raise ValueError(f"Cannot rename missing column '{original_name}'.")
+        rename_mapping[original_name] = new_name
+
+    renamed_frame = frame.rename(rename_mapping)
+    return from_narwhals_frame(renamed_frame, source_df, keep_narwhals=keep_narwhals)
+
+
+def rename_columns_to_snake_case(source_df: FrameT) -> FrameT:
+    """Normalize all column names to lowercase snake_case."""
+    frame, keep_narwhals = to_narwhals_frame(source_df)
+    column_names = list(frame.collect_schema().names())
+
+    rename_mapping = {
+        col_name: col_name.strip().replace(" ", "_").replace("-", "_").lower()
+        for col_name in column_names
+    }
+    renamed_frame = frame.rename(rename_mapping)
+    return from_narwhals_frame(renamed_frame, source_df, keep_narwhals=keep_narwhals)
+
+
+def convert_substring_match_to_bool(
+    source_df: FrameT,
+    column_patterns: Sequence[tuple[str, str]],
+) -> FrameT:
+    """Convert string columns to booleans via case-insensitive substring match."""
+    if not column_patterns:
+        return source_df
+
+    frame, keep_narwhals = to_narwhals_frame(source_df)
+    schema = frame.collect_schema()
+
+    expressions: list[nw.Expr] = []
+    for column_name, match_substring in column_patterns:
+        if column_name not in schema:
+            raise ValueError(
+                f"Cannot match substring on missing column '{column_name}'."
+            )
+        expressions.append(
+            nw
+            .col(column_name)
+            .str.to_uppercase()
+            .str.contains(match_substring.upper(), literal=True)
+            .fill_null(False)
+            .cast(nw.Boolean)
+            .alias(column_name)
+        )
+
+    updated_frame = frame.with_columns(expressions)
+    return from_narwhals_frame(updated_frame, source_df, keep_narwhals=keep_narwhals)
+
+
+def get_cdc_columns(args: Sequence[str]) -> list[str]:
+    """Return additional CDC metadata columns required for the active load mode."""
+    args_list = list(args)
+    is_bulk_load = is_argument(args_list, "bulk_load")
+    is_history = is_argument(args_list, "history")
 
     if is_bulk_load and is_history:
         return [
@@ -277,150 +292,81 @@ def get_cdc_columns(args: list[str]) -> list[str]:
             "effective_start_date",
             "effective_end_date",
         ]
-    elif not is_bulk_load and is_history:
+    if not is_bulk_load and is_history:
         return [
             "_change_type",
             "_commit_version",
             "_commit_timestamp",
         ]
-
-    return [
-        "bronze_commit_version",
-    ]
+    return ["bronze_commit_version"]
 
 
-def cleanse(config: dict, args: list[str]) -> dict:
-    """
-    Cleanses the data based on the config
+def cleanse_table(
+    source_df: FrameT,
+    table_config: TableTransformConfig,
+    *,
+    extra_select_columns: Sequence[str] = (),
+) -> FrameT:
+    """Apply the full declarative Silver cleansing pipeline to a single frame."""
+    cleaned_df = filter_active_bronze_records(
+        source_df, profile=table_config.source_profile
+    )
+    cleaned_df = clean_string_columns(cleaned_df)
+    cleaned_df = rename_columns(cleaned_df, table_config.rename_columns)
+    cleaned_df = standardize_date_columns(
+        cleaned_df, table_config.standardize_date_columns
+    )
 
-    Args:
-        config (dict): Configuration dictionary containing table definitions
+    if table_config.select_columns:
+        columns_to_select = [
+            *table_config.select_columns,
+            *extra_select_columns,
+        ]
+        cleaned_df = select_columns(cleaned_df, columns_to_select)
 
-    Returns:
-        dict: Copy of config with cleansed DataFrames
-    """
+    cleaned_df = normalize_column_values(
+        cleaned_df, table_config.normalize_column_values
+    )
+    cleaned_df = uppercase_alpha_columns(
+        cleaned_df, table_config.uppercase_alpha_columns
+    )
+
+    if table_config.deduplicate_keys:
+        order_by = table_config.deduplicate_order_by or None
+        keep_mode = "last" if order_by else "any"
+        cleaned_df = deduplicate_frame(
+            cleaned_df,
+            subset=table_config.deduplicate_keys,
+            keep=keep_mode,
+            order_by=order_by,
+        )
+
+    if table_config.column_order:
+        cleaned_df = order_columns(cleaned_df, table_config.column_order)
+
+    logger.info("Cleansed table '%s'.", table_config.table_name)
+    return cleaned_df
+
+
+def cleanse_tables(
+    loaded_tables: Mapping[str, Any],
+    table_configs: Mapping[str, TableTransformConfig],
+    *,
+    args: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Apply declarative cleansing across loaded frames without mutating inputs."""
     cdc_columns = get_cdc_columns(args)
+    cleansed_frames: dict[str, Any] = {}
 
-    for values in config.values():
-        df = filter(values["dataframe"])
-        df = clean(df)
-        df = rename_columns(df, values["rename_columns"])
-        df = standardize_date_columns(df, values["standardize_date_columns"])
-        df = select_columns(df, values["select_columns"] + cdc_columns)
-        df = normalize_column_values(df, values["normalize_column_values"])
-        values["dataframe"] = df
-
-        logger.info(f"Cleansed {values['table_name']}")
-
-    return config
-
-
-def load_data(
-    config: Dict[str, Any],
-    starting_version: Optional[int] = None,
-) -> Dict[str, Any]:
-    """
-    Loads Spark DataFrames for each table in the config and adds them to the config
-    dict.
-    Supports reading full tables or Change Data Feed (CDC) or
-    commit version.
-
-    Args:
-        config: Configuration dictionary containing table definitions. Each
-                table definition should include at least "table_name" and "read_cdc".
-        starting_version: Optional. A version number to start reading CDC changes from.
-                          If only this is provided, changes are read up to the latest.
-
-    Returns:
-        config: The updated configuration dictionary, with a "dataframe" key
-                added to each table's definition, containing the loaded
-                DataFrame.
-
-    Raises:
-        ValueError: If conflicting options (both timestamp and commit version)
-                    are provided for CDC, or if ending_timestamp is given without
-                    starting_timestamp.
-    """
-    managed_table_client = ManagedTableClient()
-
-    for values in config.values():
-        table_name = values.get("table_name")
-        read_cdc = values.get("read_cdc", False)
-
-        if not table_name:
+    for alias, table_config in table_configs.items():
+        if alias not in loaded_tables:
             raise ValueError(
-                "Each table definition in the config must have a 'table_name'."
+                f"Table alias '{alias}' missing from loaded_tables mapping."
             )
+        cleansed_frames[alias] = cleanse_table(
+            loaded_tables[alias],
+            table_config,
+            extra_select_columns=cdc_columns,
+        )
 
-        if read_cdc and starting_version:
-            df = managed_table_client.read_starting_version(
-                table_name=table_name,
-                starting_version=starting_version,
-            )
-            values["dataframe"] = df
-        else:
-            df = managed_table_client.read(table_name)
-            values["dataframe"] = df
-
-    return config
-
-
-def load_multiple_target_tables(
-    config: Dict[str, Any],
-    is_bulk_load: bool = False,
-) -> Dict[str, Any]:
-    """
-    Loads Spark DataFrames for each table in the config and adds them to the config
-    dict. It is used to load multiple tables to write in the config. It gets the max
-    commit version of the target_table_name and reads that version from table_name.
-
-    Supports reading full tables or Change Data Feed (CDC) or
-    commit version.
-
-    Args:
-        config: Configuration dictionary containing table definitions. Each
-                table definition should include at least "table_name, target_table_name
-                and read_cdc".
-
-    Returns:
-        config: The updated configuration dictionary, with a "dataframe" key
-                added to each table's definition, containing the loaded
-                DataFrame.
-
-    Raises:
-        ValueError: If conflicting options (both timestamp and commit version)
-                    are provided for CDC, or if ending_timestamp is given without
-                    starting_timestamp.
-    """
-    managed_table_client = ManagedTableClient()
-
-    for values in config.values():
-        table_name = values.get("table_name")
-        target_table_name = values.get("target_table_name")
-        read_cdc = values.get("read_cdc", False)
-
-        if not read_cdc and not table_name and not target_table_name:
-            raise ValueError(
-                "Each table definition in the config must have a 'read_cdc', "
-                "'table_name', and 'target_table_name'."
-            )
-
-        if is_bulk_load:
-            logger.info(f"Running bulk load for {table_name}")
-            commit_version = managed_table_client.get_current_commit_version(table_name)
-            df = managed_table_client.read(table_name)
-            df = df.withColumn("bronze_commit_version", lit(commit_version))
-            values["dataframe"] = df
-
-        else:
-            logger.info(f"Running CDC load for {table_name}")
-            max_commit_version = managed_table_client.get_max_commit_version(
-                target_table_name
-            )
-            df = managed_table_client.read_starting_version(
-                table_name=table_name,
-                starting_version=max_commit_version,
-            )
-            values["dataframe"] = df
-
-    return config
+    return cleansed_frames
