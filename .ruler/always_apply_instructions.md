@@ -1,3 +1,6 @@
-# when i ask for something, don’t implement it yet. always ask me for confirmation first
-# do not use emojis in code
-# when writing pyspark do not write functions or try catch, just simple script code
+# Always-Apply Agent Rules
+
+- Ask for confirmation before implementing major architectural changes unless no clarification is needed.
+- Never use emojis in source code, docstrings, comments, or commit messages.
+- Write engine-agnostic transformations with Narwhals lazy expressions and injected `TableStore` / `QualityEngine` / `SecretProvider` protocols instead of hardcoded PySpark or cloud SDK globals.
+- Always run Python, `pytest`, `ruff`, and `ty` through `uv run`.

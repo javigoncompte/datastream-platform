@@ -262,6 +262,49 @@ class LocalTableStore:
         """Return the resolved filesystem directory storing local Parquet tables."""
         return self._root_dir
 
+    @property
+    def connection(self) -> duckdb.DuckDBPyConnection:
+        """Open a DuckDB connection with views over all latest local Parquet tables."""
+        conn = duckdb.connect(":memory:")
+        if not self._root_dir.is_dir():
+            return conn
+        for catalog_dir in sorted(self._root_dir.iterdir()):
+            if not catalog_dir.is_dir():
+                continue
+            catalog_name = catalog_dir.name
+            quoted_catalog = f'"{catalog_name.replace(chr(34), chr(34) * 2)}"'
+            conn.sql(f"ATTACH ':memory:' AS {quoted_catalog}")
+            for schema_dir in sorted(catalog_dir.iterdir()):
+                if not schema_dir.is_dir():
+                    continue
+                schema_name = schema_dir.name
+                quoted_schema = f'"{schema_name.replace(chr(34), chr(34) * 2)}"'
+                conn.sql(
+                    f"CREATE SCHEMA IF NOT EXISTS {quoted_catalog}.{quoted_schema}"
+                )
+                for table_dir in sorted(schema_dir.iterdir()):
+                    if not table_dir.is_dir():
+                        continue
+                    identifier = TableIdentifier(
+                        catalog=catalog_name,
+                        schema=schema_name,
+                        table=table_dir.name,
+                    )
+                    versions = self._read_versions(identifier)
+                    if not versions:
+                        continue
+                    snapshot = self._snapshot_path(identifier, versions[-1].version)
+                    if not snapshot.is_file():
+                        continue
+                    quoted_table = f'"{table_dir.name.replace(chr(34), chr(34) * 2)}"'
+                    escaped_path = str(snapshot).replace("'", "''")
+                    conn.sql(
+                        f"CREATE OR REPLACE VIEW "
+                        f"{quoted_catalog}.{quoted_schema}.{quoted_table} "
+                        f"AS SELECT * FROM read_parquet('{escaped_path}')"
+                    )
+        return conn
+
     def capabilities(self) -> frozenset[WriteStrategy]:
         """Return all WriteStrategy modes supported by LocalTableStore."""
         return LOCAL_SUPPORTED_STRATEGIES

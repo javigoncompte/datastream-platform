@@ -8,7 +8,7 @@ datastream_pipeline = Pipeline.from_dict({
     "name": "datastream_pipeline",
     "serverless": True,
     "target": "datastream_${bundle.target}",
-    # Specify the 'catalog' field to configure this pipeline to make use of Unity Catalog:
+    # Specify 'catalog' to configure this pipeline for Unity Catalog:
     "catalog": "test",
     "libraries": [
         {

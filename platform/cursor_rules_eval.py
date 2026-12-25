@@ -13,10 +13,12 @@ app = marimo.App(width="full")
 def show_summary():
     """All imports in one place"""
 
+    import json
     import subprocess
     from dataclasses import dataclass
+
     import marimo as mo
-    import json
+
     return dataclass, json, mo, subprocess
 
 
@@ -24,13 +26,13 @@ def show_summary():
 def define_models(dataclass):
     """Define data models"""
 
-
     @dataclass
     class TestCase:
         id: str
         prompt: str
         domain: str
         rule_focus: list[str]
+
     return (TestCase,)
 
 
@@ -80,7 +82,6 @@ def create_test_prompts(TestCase):
 def create_cursor_agent_class(subprocess, system_prompt):
     """Create CursorAgent class"""
 
-
     class CursorAgent:
         def __init__(self, model: str = "claude-3.5-sonnet"):
             self.model = model
@@ -97,7 +98,9 @@ def create_cursor_agent_class(subprocess, system_prompt):
             ]
 
             try:
-                result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+                result = subprocess.run(
+                    cmd, capture_output=True, text=True, timeout=120
+                )
                 return {
                     "response_text": result.stdout,
                     "stderr": result.stderr,
@@ -105,6 +108,7 @@ def create_cursor_agent_class(subprocess, system_prompt):
                 }
             except Exception as e:
                 return {"response_text": "", "stderr": str(e), "model": self.model}
+
     return (CursorAgent,)
 
 
@@ -190,7 +194,6 @@ def _(examples, mo):
 
     from molabel import SimpleLabel
 
-
     def render_example(example):
         """Render function for displaying examples"""
         return mo.vstack(
@@ -202,7 +205,6 @@ def _(examples, mo):
             ],
             gap="1rem",
         ).text
-
 
     widget = SimpleLabel(
         examples=examples,
@@ -223,8 +225,11 @@ def _(widget):
 @app.cell
 def _(widget):
     import polars as pl
+
     data = {"prompt": widget.annotations}
-    pl.DataFrame(widget.annotations).unnest("example").write_csv("./annotations.csv",separator=",")
+    pl.DataFrame(widget.annotations).unnest("example").write_csv(
+        "./annotations.csv", separator=","
+    )
     return
 
 

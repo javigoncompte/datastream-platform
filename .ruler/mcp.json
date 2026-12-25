@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "databricks": {
+    "dataplatform-catalog": {
       "command": "uv",
-      "args": ["--directory", "./mcp-databricks-server", "run", "main.py"]
+      "args": ["run", "dp-mcp"]
     }
   }
 }

@@ -156,7 +156,8 @@ def _(TEST_CASES, TestCase):
 @app.cell
 def _(create_test_cases, mo):
     form = (
-        mo.md("""
+        mo
+        .md("""
         **Your form.**
 
         {feature}

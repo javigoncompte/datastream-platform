@@ -73,7 +73,6 @@ _exclude:
   - /scripts
   - /projects/llm_eval
   - /packages/evalgen
-  - /mcp-databricks-server
   - "{% if engine != 'databricks' %}/packages/adapter_databricks{% endif %}"
   - "{% if engine != 'databricks' %}/databricks.yml{% endif %}"
   - "{% if engine != 'databricks' %}/resources{% endif %}"

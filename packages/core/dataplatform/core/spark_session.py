@@ -8,7 +8,7 @@ import logging
 import os
 import sys
 import warnings
-from typing import Any, cast
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ class SparkSession:
             local_table = copy.copy(table)
             return pl.from_arrow(local_table)
 
-        cast("Any", connect_df_mod.DataFrame).toPolars = to_polars
+        connect_df_mod.DataFrame.toPolars = to_polars
 
         sys.setrecursionlimit(100000)
         workspace_client = self._get_workspace_client()
@@ -84,7 +84,7 @@ class SparkSession:
 
         spark: Any = pyspark_sql.SparkSession.builder.getOrCreate()
         try:
-            cast("Any", spark).sparkContext.setCheckpointDir("/checkpointsdir")
+            spark.sparkContext.setCheckpointDir("/checkpointsdir")
         except attr_error_cls as exc:
             log.warning(
                 "Working on interactive shell; sparkContext API is not available: %s",
