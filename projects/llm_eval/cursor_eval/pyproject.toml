@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 dynamic = ["una"]                                                  # needed for hatch-una metadata hook to work
 dependencies = [
     "transformation",
-    "client",
+    "adapter-databricks",
     "core",
     "cursor_eval",
     "mlflow[databricks]>=3.8.0",
@@ -17,7 +17,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "client",
+    "adapter-databricks",
     "core",
     "transformation",
     "databricks-connect",
@@ -41,6 +41,6 @@ allow-direct-references = true
 [tool.hatch.metadata.hooks.una-meta]
 
 [tool.uv.sources]
-client = { workspace = true }
+adapter-databricks = { workspace = true }
 core = { workspace = true }
 transformation = { workspace = true }

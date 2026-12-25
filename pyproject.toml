@@ -24,9 +24,10 @@ dev = [
     "ty",
     "core",
     "adapter-local",
-    "client",
+    "adapter-motherduck",
+    "adapter-daft",
+    "adapter-databricks",
     "transformation",
-    "unity-catalog",
     "evalgen",
 ]
 [tool.una]
@@ -38,9 +39,10 @@ members = ["projects/*/*", "packages/*"]
 [tool.uv.sources]
 core = { workspace = true }
 adapter-local = { workspace = true }
-client = { workspace = true }
+adapter-motherduck = { workspace = true }
+adapter-daft = { workspace = true }
+adapter-databricks = { workspace = true }
 transformation = { workspace = true }
-unity-catalog = { workspace = true }
 evalgen = { workspace = true }
 
 [tool.ruff]

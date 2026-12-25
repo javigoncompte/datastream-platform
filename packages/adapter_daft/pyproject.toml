@@ -1,0 +1,41 @@
+[project]
+name = "adapter-daft"
+version = "0.1.0"
+description = "Daft and PyIceberg v2 (REST, S3 Tables, Lakekeeper, Polaris) TableStore adapter"
+readme = "README.md"
+authors = [{ name = "javigoncompte" }]
+requires-python = ">=3.12"
+dynamic = ["una"]
+dependencies = [
+    "core",
+    "daft>=0.4.0",
+    "narwhals>=1.40.0",
+    "narwhals-daft>=0.1.0",
+    "pyarrow>=18.0.0",
+    "pyiceberg>=0.9.0",
+]
+
+[project.entry-points."dataplatform.table_stores"]
+daft = "dataplatform.adapter_daft.daft_table_store:create_daft_table_store"
+
+[build-system]
+requires = ["hatchling", "hatch-una"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "polars>=1.30.0",
+    "pytest>=8.3.5",
+    "ruff",
+    "sqlalchemy>=2.0.0",
+    "ty",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.hooks.una-build]
+[tool.hatch.metadata.hooks.una-meta]
+
+[tool.uv.sources]
+core = { workspace = true }

@@ -1,0 +1,50 @@
+[project]
+name = "adapter-databricks"
+version = "0.1.0"
+description = "Databricks Unity Catalog, Delta Lake MERGE, DQX, SQL, and Feature Store adapter"
+readme = "README.md"
+authors = [{ name = "javigoncompte" }]
+requires-python = ">=3.12"
+dynamic = ["una"]
+dependencies = [
+    "core",
+    "databricks-connect~=16.4.1",
+    "databricks-sdk~=0.65.0",
+    "databricks-sqlalchemy~=2.0.7",
+    "narwhals>=1.40.0",
+    "pydantic>=2.11.0",
+    "ruamel-yaml>=0.18.14",
+    "sqlalchemy~=2.0.40",
+    "sqlmodel~=0.0.24",
+]
+
+[project.optional-dependencies]
+dqx = ["databricks-labs-dqx>=0.4.0"]
+ml = [
+    "databricks-feature-engineering>=0.12.1",
+    "mlflow[databricks]>=2.22.0",
+]
+
+[project.entry-points."dataplatform.table_stores"]
+databricks = "dataplatform.adapter_databricks.databricks_table_store:create_databricks_table_store"
+
+[build-system]
+requires = ["hatchling", "hatch-una"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "polars>=1.30.0",
+    "pytest>=8.3.5",
+    "ruff",
+    "ty",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.hooks.una-build]
+[tool.hatch.metadata.hooks.una-meta]
+
+[tool.uv.sources]
+core = { workspace = true }
