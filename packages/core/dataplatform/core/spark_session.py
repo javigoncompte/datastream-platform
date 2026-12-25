@@ -1,32 +1,44 @@
+"""Deprecated Spark/Databricks session helper (lazy-loaded until Phase 3)."""
+
+from __future__ import annotations
+
 import copy
+import importlib
 import logging
 import os
-
-from databricks.sdk import WorkspaceClient
-from pyspark.errors import PySparkAttributeError
+import sys
+import warnings
+from typing import Any
 
 log = logging.getLogger(__name__)
 
-print(os.getenv("DATABRICKS_CONFIG_FILE"))
-print(os.getenv("DATABRICKS_CONFIG_PROFILE"))
-
 
 class SparkSession:
-    def __init__(self):
+    """Lazy wrapper around Databricks Connect or local PySpark sessions."""
+
+    def __init__(self) -> None:
+        warnings.warn(
+            "dataplatform.core.spark_session.SparkSession is deprecated and will move "
+            "to packages/adapter_databricks in Phase 3.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.databricks_profile = os.getenv("DATABRICKS_CONFIG_PROFILE")
         self.databricks_config_file_path = os.getenv("DATABRICKS_CONFIG_FILE")
         self.spark = self._create_spark_session()
 
-    def _get_workspace_client(self):
+    def _get_workspace_client(self) -> Any:
+        databricks_sdk = importlib.import_module("databricks.sdk")
+        workspace_client_cls = databricks_sdk.WorkspaceClient
+
         if self.databricks_config_file_path and self.databricks_profile:
-            return WorkspaceClient(
+            return workspace_client_cls(
                 config_file=self.databricks_config_file_path,
                 profile=self.databricks_profile,
             )
-        else:
-            return WorkspaceClient()
+        return workspace_client_cls()
 
-    def _create_spark_session(self):
+    def _create_spark_session(self) -> Any:
         if not self.databricks_config_file_path and not self.databricks_profile:
             return self._create_pyspark_session()
         try:
@@ -39,47 +51,47 @@ class SparkSession:
                 "supported" in str(runtime_error)
             ):
                 return self._create_databricks_session()
-            else:
-                raise runtime_error
+            raise runtime_error
 
-    def _create_databricks_session(self):
-        import os
-        import sys
-
+    def _create_databricks_session(self) -> Any:
         os.environ["PYDEVD_WARN_EVALUATION_TIMEOUT"] = "90"
 
-        import polars as pl
-        from databricks.connect import DatabricksSession
-        from pyspark.sql.connect.dataframe import DataFrame
+        pl = importlib.import_module("polars")
+        databricks_connect = importlib.import_module("databricks.connect")
+        connect_df_mod = importlib.import_module("pyspark.sql.connect.dataframe")
 
-        def toPolars(self: DataFrame) -> pl.DataFrame:
+        def to_polars(self: Any) -> Any:
             query = self._plan.to_proto(self._session.client)
             table = self._session.client.to_table(query)
             local_table = copy.copy(table)
             return pl.from_arrow(local_table)
 
-        DataFrame.toPolars = toPolars
+        connect_df_mod.DataFrame.toPolars = to_polars
 
         sys.setrecursionlimit(100000)
-        w = self._get_workspace_client()
-        if w.config:
-            spark = DatabricksSession.builder.sdkConfig(w.config).getOrCreate()
-        else:
-            spark = DatabricksSession.builder.remote(serverless=True).getOrCreate()
-        return spark
+        workspace_client = self._get_workspace_client()
+        databricks_session = databricks_connect.DatabricksSession
+        if workspace_client.config:
+            return databricks_session.builder.sdkConfig(
+                workspace_client.config
+            ).getOrCreate()
+        return databricks_session.builder.remote(serverless=True).getOrCreate()
 
-    def _create_pyspark_session(self):
-        from pyspark.sql import SparkSession
+    def _create_pyspark_session(self) -> Any:
+        pyspark_errors = importlib.import_module("pyspark.errors")
+        pyspark_sql = importlib.import_module("pyspark.sql")
+        attr_error_cls: type[Exception] = pyspark_errors.PySparkAttributeError
 
-        spark = SparkSession.builder.getOrCreate()
+        spark = pyspark_sql.SparkSession.builder.getOrCreate()
         try:
             spark.sparkContext.setCheckpointDir("/checkpointsdir")
-        except PySparkAttributeError as e:
+        except attr_error_cls as exc:
             log.warning(
-                "Working on interactive shell in notebook sparkContext api is"
-                f" not available: {e}",
+                "Working on interactive shell; sparkContext API is not available: %s",
+                exc,
             )
         return spark
 
-    def get_spark_session(self):
+    def get_spark_session(self) -> Any:
+        """Return the active Spark session."""
         return self.spark

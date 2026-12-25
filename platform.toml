@@ -1,0 +1,31 @@
+[platform]
+name = "datastream"
+default_environment = "local"
+adapter = "local"
+
+[catalog]
+bronze = "bronze"
+silver = "silver"
+gold = "gold"
+quarantine = "quarantine"
+
+[environments.local]
+catalog_prefix = ""
+shared_bronze_catalog = false
+isolated_bronze_schemas = []
+unprefixed_catalogs = ["sandbox"]
+
+[environments.local.adapter_options]
+root_dir = ".local_lakehouse"
+
+[environments.dev]
+catalog_prefix = "dev_"
+shared_bronze_catalog = true
+isolated_bronze_schemas = []
+unprefixed_catalogs = ["sandbox"]
+
+[environments.prod]
+catalog_prefix = ""
+shared_bronze_catalog = false
+isolated_bronze_schemas = []
+unprefixed_catalogs = ["sandbox"]

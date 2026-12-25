@@ -191,3 +191,4 @@ __pycache__/
 scratch/**
 !scratch/README.md
 .env
+.local_lakehouse/

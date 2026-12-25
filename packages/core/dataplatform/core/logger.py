@@ -1,7 +1,10 @@
+"""Standard structured logger factory for data platform modules."""
+
 import logging
 
 
-def get_logger(name: str = __name__):
+def get_logger(name: str = __name__) -> logging.Logger:
+    """Return a module logger configured with ISO-8601 timestamps."""
     logging.basicConfig(
         level=logging.ERROR,
         format="%(asctime)s-%(relativeCreated)d %(levelname)s %(filename)s "
@@ -10,12 +13,4 @@ def get_logger(name: str = __name__):
     )
     logger = logging.getLogger(name)
     logger.setLevel(logging.DEBUG)
-
     return logger
-
-
-def hello_world():
-    """Simple hello world function for testing imports."""
-    logger = get_logger(__name__)
-    logger.info("Hello, world!")
-    print("Hello, world! new version")

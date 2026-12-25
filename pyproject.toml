@@ -23,6 +23,7 @@ dev = [
     "pyarrow",
     "ty",
     "core",
+    "adapter-local",
     "client",
     "transformation",
     "unity-catalog",
@@ -36,6 +37,7 @@ members = ["projects/*/*", "packages/*"]
 
 [tool.uv.sources]
 core = { workspace = true }
+adapter-local = { workspace = true }
 client = { workspace = true }
 transformation = { workspace = true }
 unity-catalog = { workspace = true }
