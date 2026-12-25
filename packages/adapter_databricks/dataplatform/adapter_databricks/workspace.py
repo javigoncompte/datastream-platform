@@ -19,6 +19,9 @@ class DatabricksAdapterOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     serverless: bool = True
+    runtime_version: str = "19.x"
+    enable_auto_cdf: bool = True
+    auto_cdf_fallback_legacy: bool = False
     profile: str | None = None
     cluster_id: str | None = None
     secret_scope: str | None = None

@@ -2,6 +2,40 @@ resources:
   jobs:
     silver_[[ project_slug ]]_job:
       name: "silver_[[ project_slug ]]"
+      max_concurrent_runs: 1
+      queue:
+        enabled: true
+[% if trigger_type == "table_update" %]
+      triggers:
+        - pause_status: "${var.trigger_pause_status}"
+          table_update:
+            table_names:
+              - "${var.bronze_catalog}.[[ domain ]].[[ table_group ]]"
+            condition: ALL_UPDATED
+            min_time_between_triggers_seconds: 60
+            wait_after_last_change_seconds: 30
+[% elif trigger_type == "file_arrival" %]
+      triggers:
+        - pause_status: "${var.trigger_pause_status}"
+          file_arrival:
+            url: "${var.landing_volume_path}/[[ domain ]]/[[ table_group ]]/"
+            min_time_between_triggers_seconds: 60
+            wait_after_last_change_seconds: 30
+[% elif trigger_type == "job_completion" %]
+      triggers:
+        - pause_status: "${var.trigger_pause_status}"
+          job_completion:
+            jobs:
+              - workspace_id: "${var.upstream_workspace_id}"
+                job_id: "${var.upstream_job_id}"
+            if_status: SUCCESS
+[% elif trigger_type == "schedule" %]
+      triggers:
+        - pause_status: "${var.trigger_pause_status}"
+          schedule:
+            quartz_cron_expression: "0 0 * * * ?"
+            timezone_id: "UTC"
+[% endif %]
       tasks:
         - task_key: run_silver_[[ table_group ]]
           python_wheel_task:

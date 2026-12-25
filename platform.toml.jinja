@@ -29,6 +29,8 @@ warehouse = "file://.local_lakehouse/warehouse"
 format_version = 2
 {% else -%}
 serverless = true
+runtime_version = "19.x"
+enable_auto_cdf = true
 {% endif %}
 
 [environments.dev]
@@ -63,6 +65,8 @@ access_delegation_mode = "vended-credentials"
 format_version = 2
 {% else -%}
 serverless = true
+runtime_version = "19.x"
+enable_auto_cdf = true
 secret_scope = "{{ project_slug }}-dev"
 {% endif %}
 
@@ -98,5 +102,7 @@ access_delegation_mode = "vended-credentials"
 format_version = 2
 {% else -%}
 serverless = true
+runtime_version = "19.x"
+enable_auto_cdf = true
 secret_scope = "{{ project_slug }}-prod"
 {% endif %}

@@ -1,0 +1,17 @@
+resources:
+  pipelines:
+    bronze_[[ project_slug ]]_ingestion:
+      name: "bronze_[[ project_slug ]]_ingestion"
+      catalog: "${var.bronze_catalog}"
+      schema: "[[ domain ]]"
+      ingestion_definition:
+        connection_name: "${var.source_connection_name}"
+        objects:
+          - table:
+              source_schema: "[[ domain ]]"
+              source_table: "[[ table_group ]]"
+              destination_catalog: "${var.bronze_catalog}"
+              destination_schema: "[[ domain ]]"
+              destination_table: "[[ table_group ]]"
+              table_configuration:
+                scd_type: "SCD_TYPE_1"

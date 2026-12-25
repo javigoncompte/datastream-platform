@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
+
+from ruamel.yaml import YAML
 
 from dataplatform.core.exceptions import PlatformConfigError
 from dataplatform.core.platform_config import PlatformConfig, load_platform_config
@@ -16,6 +18,7 @@ from dataplatform.transformation.exceptions import TransformationConfigError
 from dataplatform.transformation.quality_runner import BUILTIN_QUALITY_RULE_BUILDERS
 
 IssueSeverity = Literal["error", "warning"]
+VALID_METRIC_VIEW_CARDINALITIES = frozenset({"many_to_one", "one_to_many"})
 
 
 @dataclass(frozen=True)
@@ -141,6 +144,39 @@ def validate_adapter_guardrails(
                     )
                 )
 
+        if adapter_name == "databricks":
+            raw_runtime = opts.get("runtime_version")
+            if raw_runtime is not None:
+                major_str = str(raw_runtime).strip().split(".", maxsplit=1)[0]
+                if major_str.isdigit() and int(major_str) < 19:
+                    issues.append(
+                        ValidationIssue(
+                            severity="warning",
+                            code="DATABRICKS_RUNTIME_LEGACY",
+                            path=config_relpath,
+                            message=(
+                                f"Environment '{env_name}' targets runtime_version="
+                                f"'{raw_runtime}'; upgrade to Databricks Runtime 19 "
+                                "for Auto CDF and UC Metric Views."
+                            ),
+                        )
+                    )
+            if opts.get("enable_auto_cdf") is False and not opts.get(
+                "auto_cdf_fallback_legacy", False
+            ):
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code="DATABRICKS_AUTO_CDF_DISABLED",
+                        path=config_relpath,
+                        message=(
+                            f"Environment '{env_name}' disables enable_auto_cdf "
+                            "without auto_cdf_fallback_legacy=true; incremental "
+                            "readChangeFeed reads require row tracking or legacy CDF."
+                        ),
+                    )
+                )
+
     return issues
 
 
@@ -160,11 +196,168 @@ def discover_yaml_configs(
             continue
         if "qa" in parts and yaml_path.name.endswith("_qa.yml"):
             qa_files.append(yaml_path)
-        elif "config" in parts and (
-            yaml_path.name.startswith("silver_") or yaml_path.name.startswith("gold_")
+        elif (
+            "config" in parts
+            and not yaml_path.name.endswith("_metrics.yml")
+            and (
+                yaml_path.name.startswith("silver_")
+                or yaml_path.name.startswith("gold_")
+            )
         ):
             transform_files.append(yaml_path)
     return transform_files, qa_files
+
+
+def discover_metric_view_configs(repo_root: Path) -> list[Path]:
+    """Find Unity Catalog Metric View YAML files (gold_*_metrics.yml)."""
+    projects_dir = repo_root / "projects"
+    if not projects_dir.is_dir():
+        return []
+
+    metric_files: list[Path] = []
+    for yaml_path in sorted(projects_dir.rglob("*.yml")):
+        parts = yaml_path.parts
+        if any(part.startswith(".") for part in parts):
+            continue
+        if (
+            "config" in parts
+            and yaml_path.name.startswith("gold_")
+            and yaml_path.name.endswith("_metrics.yml")
+        ):
+            metric_files.append(yaml_path)
+    return metric_files
+
+
+def validate_metric_view_yaml(
+    metric_path: Path,
+    relpath: str,
+) -> list[ValidationIssue]:
+    """Validate a Unity Catalog Metric View YAML 1.1 specification."""
+    issues: list[ValidationIssue] = []
+    yaml_parser = YAML(typ="safe")
+    try:
+        raw_data: Any = yaml_parser.load(metric_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return [
+            ValidationIssue(
+                severity="error",
+                code="METRIC_VIEW_YAML_INVALID",
+                path=relpath,
+                message=f"Failed to parse Metric View YAML: {exc}",
+            )
+        ]
+
+    if not isinstance(raw_data, dict):
+        return [
+            ValidationIssue(
+                severity="error",
+                code="METRIC_VIEW_YAML_INVALID",
+                path=relpath,
+                message="Metric View YAML root must be a mapping.",
+            )
+        ]
+
+    version = str(raw_data.get("version", "")).strip()
+    if version != "1.1":
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="METRIC_VIEW_VERSION_UNSUPPORTED",
+                path=relpath,
+                message=(f"Metric View version must be '1.1' (got {version!r})."),
+            )
+        )
+
+    source = raw_data.get("source")
+    if not isinstance(source, str) or not source.strip():
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="METRIC_VIEW_SOURCE_MISSING",
+                path=relpath,
+                message="Metric View must specify a non-empty 'source' table or query.",
+            )
+        )
+
+    if raw_data.get("fields") and raw_data.get("dimensions"):
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="METRIC_VIEW_YAML_INVALID",
+                path=relpath,
+                message="Specify either 'fields' or 'dimensions', not both.",
+            )
+        )
+
+    measures = raw_data.get("measures")
+    if not isinstance(measures, list) or not measures:
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="METRIC_VIEW_MEASURES_MISSING",
+                path=relpath,
+                message="Metric View must define at least one measure.",
+            )
+        )
+    else:
+        for index, measure in enumerate(measures):
+            if (
+                not isinstance(measure, dict)
+                or not str(measure.get("expr", "")).strip()
+            ):
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        code="METRIC_VIEW_YAML_INVALID",
+                        path=relpath,
+                        message=f"Measure #{index + 1} must define a non-empty 'expr'.",
+                    )
+                )
+
+    for join in raw_data.get("joins") or []:
+        if not isinstance(join, dict):
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="METRIC_VIEW_YAML_INVALID",
+                    path=relpath,
+                    message="Each Metric View join entry must be a mapping.",
+                )
+            )
+            continue
+        has_on = bool(join.get("on"))
+        has_using = bool(join.get("using"))
+        if has_on == has_using:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="METRIC_VIEW_JOIN_INVALID",
+                    path=relpath,
+                    message=(
+                        f"Join '{join.get('name', '<unnamed>')}' must define "
+                        "either 'on' or 'using', not both or neither."
+                    ),
+                )
+            )
+        cardinality = join.get("cardinality")
+        if (
+            cardinality is not None
+            and cardinality not in VALID_METRIC_VIEW_CARDINALITIES
+        ):
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="METRIC_VIEW_JOIN_INVALID",
+                    path=relpath,
+                    message=(
+                        f"Join '{join.get('name', '<unnamed>')}' has invalid "
+                        f"cardinality {cardinality!r}; expected one of "
+                        f"{sorted(VALID_METRIC_VIEW_CARDINALITIES)}."
+                    ),
+                )
+            )
+
+    return issues
 
 
 def validate_platform_repository(repo_root: Path | str) -> ValidationReport:
@@ -200,6 +393,7 @@ def validate_platform_repository(repo_root: Path | str) -> ValidationReport:
             issues.extend(validate_adapter_guardrails(platform_config, "platform.toml"))
 
     transform_files, qa_files = discover_yaml_configs(resolved_root)
+    metric_view_files = discover_metric_view_configs(resolved_root)
 
     for transform_path in transform_files:
         checked_files += 1
@@ -215,6 +409,11 @@ def validate_platform_repository(repo_root: Path | str) -> ValidationReport:
                     message=str(exc),
                 )
             )
+
+    for metric_path in metric_view_files:
+        checked_files += 1
+        relpath = str(metric_path.relative_to(resolved_root))
+        issues.extend(validate_metric_view_yaml(metric_path, relpath))
 
     for qa_path in qa_files:
         checked_files += 1

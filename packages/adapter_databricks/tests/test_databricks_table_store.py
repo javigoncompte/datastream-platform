@@ -171,9 +171,15 @@ def test_databricks_table_store_resolution_and_write_routing() -> None:
     fake_writer.option.assert_called_with("overwriteSchema", "true")
     fake_writer.partitionBy.assert_called_with("region")
     fake_writer.saveAsTable.assert_called_with("dev_silver.crm.users")
+    mock_spark.sql.assert_called_once_with(
+        "ALTER TABLE dev_silver.crm.users SET TBLPROPERTIES "
+        "('delta.enableRowTracking' = 'true')"
+    )
     assert version_info.operation == "OVERWRITE"
 
-    # Partition overwrite routes replaceWhere when table exists.
+    # Partition overwrite routes replaceWhere when table exists and does not
+    # re-run ALTER TABLE row tracking setup.
+    mock_spark.sql.reset_mock()
     mock_spark.catalog.tableExists.return_value = True
     store.write_table(
         fake_spark_df,
@@ -185,6 +191,45 @@ def test_databricks_table_store_resolution_and_write_routing() -> None:
         ),
     )
     fake_writer.option.assert_called_with("replaceWhere", "region = 'us'")
+    mock_spark.sql.assert_not_called()
+
+    # Legacy fallback sets delta.enableChangeDataFeed when enable_auto_cdf=False.
+    legacy_config = PlatformConfig(
+        name="dbx-legacy",
+        default_environment="dev",
+        adapter="databricks",
+        environments={
+            "dev": EnvironmentConfig(
+                catalog_prefix="dev_",
+                adapter_options={
+                    "serverless": True,
+                    "runtime_version": "16.4",
+                    "enable_auto_cdf": False,
+                    "auto_cdf_fallback_legacy": True,
+                },
+            )
+        },
+    )
+    legacy_spark = MagicMock()
+    legacy_spark.catalog.tableExists.return_value = False
+    legacy_store = DatabricksTableStore(
+        legacy_config,
+        environment="dev",
+        spark=legacy_spark,
+        delta_table_cls=mock_delta_cls,
+    )
+    legacy_store.write_table(
+        fake_spark_df,
+        "silver.crm.users",
+        WriteSpec(
+            strategy=WriteStrategy.OVERWRITE,
+            audit_columns=AuditColumnsConfig(enabled=False),
+        ),
+    )
+    legacy_spark.sql.assert_called_once_with(
+        "ALTER TABLE dev_silver.crm.users SET TBLPROPERTIES "
+        "('delta.enableChangeDataFeed' = 'true')"
+    )
 
 
 def test_databricks_quality_engine_serializes_dqx_rules_and_counts() -> None:

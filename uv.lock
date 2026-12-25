@@ -67,7 +67,6 @@ version = "0.1.0"
 source = { editable = "packages/adapter_databricks" }
 dependencies = [
     { name = "core" },
-    { name = "databricks-connect" },
     { name = "databricks-sdk" },
     { name = "databricks-sqlalchemy" },
     { name = "narwhals" },
@@ -85,6 +84,9 @@ ml = [
     { name = "databricks-feature-engineering" },
     { name = "mlflow", extra = ["databricks"] },
 ]
+zerobus = [
+    { name = "databricks-zerobus-ingest-sdk" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -97,11 +99,12 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "core", editable = "packages/core" },
-    { name = "databricks-connect", specifier = "~=16.4.1" },
+    { name = "databricks-connect", marker = "python_full_version == '3.12.*'", specifier = "~=19.4.0" },
     { name = "databricks-feature-engineering", marker = "extra == 'ml'", specifier = ">=0.12.1" },
     { name = "databricks-labs-dqx", marker = "extra == 'dqx'", specifier = ">=0.4.0" },
-    { name = "databricks-sdk", specifier = "~=0.65.0" },
+    { name = "databricks-sdk", specifier = ">=0.180.0" },
     { name = "databricks-sqlalchemy", specifier = "~=2.0.7" },
+    { name = "databricks-zerobus-ingest-sdk", marker = "extra == 'zerobus'", specifier = ">=1.12.0" },
     { name = "mlflow", extras = ["databricks"], marker = "extra == 'ml'", specifier = ">=2.22.0" },
     { name = "narwhals", specifier = ">=1.40.0" },
     { name = "pydantic", specifier = ">=2.11.0" },
@@ -109,7 +112,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = "~=2.0.40" },
     { name = "sqlmodel", specifier = "~=0.0.24" },
 ]
-provides-extras = ["dqx", "ml"]
+provides-extras = ["dqx", "ml", "zerobus"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -551,11 +554,11 @@ wheels = [
 
 [[package]]
 name = "certifi"
-version = "2025.11.12"
+version = "2026.11.20"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a2/8c/58f469717fa48465e4a50c014a0400602d3c437d7c0c468e17ada824da3a/certifi-2025.11.12.tar.gz", hash = "sha256:d8ab5478f2ecd78af242878415affce761ca6bc54a22a27e026d7c25357c3316", size = 160538, upload-time = "2025-11-12T02:54:51.517Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/51/33/4cd27639502f010084bcef7a2036391dd637439901341ce1a530f36f6e51/certifi-2026.11.20.tar.gz", hash = "sha256:af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e", size = 128901, upload-time = "2026-11-20T23:37:49.522Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/70/7d/9bc192684cea499815ff478dfcdc13835ddf401365057044fb721ec6bddb/certifi-2025.11.12-py3-none-any.whl", hash = "sha256:97de8790030bbd5c2d96b7ec782fc2f7820ef8dba6db909ccf95449f2d062d4b", size = 159438, upload-time = "2025-11-12T02:54:49.735Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl", hash = "sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f", size = 127913, upload-time = "2026-11-20T23:37:48.117Z" },
 ]
 
 [[package]]
@@ -1095,15 +1098,18 @@ wheels = [
 
 [[package]]
 name = "databricks-sdk"
-version = "0.65.0"
+version = "0.180.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "certifi" },
     { name = "google-auth" },
+    { name = "protobuf" },
     { name = "requests" },
+    { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/95/8f/5428287241727605be298cf952d6282d814cbf256ec73ddb96751ac0f476/databricks_sdk-0.65.0.tar.gz", hash = "sha256:be744c844d1e1e9bf1a4ad2982ef2c8b88f2ef8ad36b6ea8b77591fd3b1f1bbb", size = 749239, upload-time = "2025-09-02T10:50:42.476Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/57/35/7c9aeab7b10bbe6c9addd565d761fafaabeebaf1f84449e4a7f50232102f/databricks_sdk-0.180.0.tar.gz", hash = "sha256:9450bdaf73adacb6cc961f25432f9242a634a6ac68e5629a03719643f6a50ac7", size = 1475512, upload-time = "2026-12-22T04:24:36.613Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0e/70/4bd71d09b7d7f7bc9b4d0ceb20a020fd4f667d82aafc43e4d115bd41989e/databricks_sdk-0.65.0-py3-none-any.whl", hash = "sha256:594e61138071d7ae830412cfd3fbc5bd16aba9b67a423f44f4c13ca70c493a9f", size = 705907, upload-time = "2025-09-02T10:50:40.619Z" },
+    { url = "https://files.pythonhosted.org/packages/f2/02/bcb9ab0f0299531fec5bc1b35c5f53aef0486916ea3417b821bdf8b9c136/databricks_sdk-0.180.0-py3-none-any.whl", hash = "sha256:6d4912af666e165e647fb70941fc078b58f6d57120828f6c6c89a0b3b5f0a459", size = 1417091, upload-time = "2026-12-22T04:24:35.131Z" },
 ]
 
 [package.optional-dependencies]
@@ -1160,6 +1166,24 @@ dependencies = [
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/43/ab/4d6ba34ff89e326cd867e3d1ccf503a2e826558942a36ab3da34e1970ae7/databricks_vectorsearch-0.63-py3-none-any.whl", hash = "sha256:21d98c6f8fb5c35f2177e0d8f22bc3f2ea354089e41537ff83ad8722a553c713", size = 19714, upload-time = "2025-11-13T01:49:19.434Z" },
+]
+
+[[package]]
+name = "databricks-zerobus-ingest-sdk"
+version = "1.12.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "protobuf" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a7/6b/7efc29d0ff75a4f0559f60cedc3547441cc3ee5851b8d5e8e331d8651b15/databricks_zerobus_ingest_sdk-1.12.0.tar.gz", hash = "sha256:8120d6758d204d6cd5530e006773e540b2df74b74be54f4fd1f8d7c0543849c9", size = 581898, upload-time = "2026-12-01T23:14:05.986Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ab/d1/4962a43932a10069599d8e93845ab3386effac14d834128f4942cba3ea43/databricks_zerobus_ingest_sdk-1.12.0-cp39-abi3-macosx_10_12_x86_64.whl", hash = "sha256:836bd6ce6e3732edd354715acdcbe9107dda0bbdb30c5bd026720271e385950b", size = 8967757, upload-time = "2026-12-01T23:13:55.929Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/c5/b6cc8c38f7237cd32c0195af064b7a6d1e2e5bbd76f994acbb6d974ce7cc/databricks_zerobus_ingest_sdk-1.12.0-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:3894ed803e9daa37b3710d52b6e8d2a25a251c1a2bcb81ba9664b7110989b5f2", size = 8456296, upload-time = "2026-12-01T23:13:58.147Z" },
+    { url = "https://files.pythonhosted.org/packages/39/49/7ed9480ab679c42b04ad7ef90b7e3d7a436fbe6f490d76517a48a10daea0/databricks_zerobus_ingest_sdk-1.12.0-cp39-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:1e0e5174ed05407111ad8253d461a36797aba7fa29d64df7be5cb9891ec5e451", size = 9506382, upload-time = "2026-12-01T23:14:00.44Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/38/0baece1c427b31c09e90d62893e14a48ae3e1576431428ac65a3f0a3be09/databricks_zerobus_ingest_sdk-1.12.0-cp39-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:9955be966029e6011a981fc44117383b69f926e455a22b2c2fcdd3eff779d8f4", size = 9247912, upload-time = "2026-12-01T23:14:02.6Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/72/05a2d702de46d73cfdf113ef64f1dae99aad5f787aefa575d5c8e769b2b6/databricks_zerobus_ingest_sdk-1.12.0-cp39-abi3-win_amd64.whl", hash = "sha256:9ef8988de9fa470febdafde604ef08d88e2e86f6f313857698c8c761d44c1813", size = 7931919, upload-time = "2026-12-01T23:14:04.389Z" },
 ]
 
 [[package]]

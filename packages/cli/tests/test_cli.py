@@ -97,6 +97,13 @@ def test_dp_init_motherduck_prunes_other_adapters_and_runs_new_domain(
         / "qa"
         / "silver_invoices_qa.yml"
     ).is_file()
+    assert not (
+        domain_dir
+        / "dataplatform"
+        / "billing_invoices"
+        / "config"
+        / "gold_invoices_metrics.yml"
+    ).exists()
     assert (domain_dir / ".github" / "workflows" / "billing_invoices.yml").is_file()
     assert not (domain_dir / "resources").exists()
 
@@ -176,7 +183,64 @@ def test_dp_init_daft_and_databricks_pruning_matrix(tmp_path: Path) -> None:
     assert (dbx_target / "databricks.yml").is_file()
     assert not (dbx_target / "packages" / "adapter_motherduck").exists()
     assert not (dbx_target / "packages" / "adapter_daft").exists()
+    dbx_pyproject = (dbx_target / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'requires-python = ">=3.12,<3.13"' in dbx_pyproject
+    dbx_platform_toml = (dbx_target / "platform.toml").read_text(encoding="utf-8")
+    assert 'runtime_version = "19.x"' in dbx_platform_toml
+    assert "enable_auto_cdf = true" in dbx_platform_toml
     assert validate_platform_repository(dbx_target).is_valid
+
+    # Scaffold a Databricks domain with Lakeflow triggers, Lakeflow Connect
+    # Bronze pipeline, and Unity Catalog Metric View (YAML 1.1).
+    dbx_domain = runner.invoke(
+        app,
+        [
+            "new-domain",
+            "commerce",
+            "orders",
+            "--source-profile",
+            "lakeflow_connect",
+            "--orchestrator",
+            "databricks_bundles",
+            "--trigger-type",
+            "table_update",
+            "--bronze-connector",
+            "lakeflow_connect",
+            "--include-metric-view",
+            "--repo-root",
+            str(dbx_target),
+        ],
+    )
+    assert dbx_domain.exit_code == 0, dbx_domain.output
+
+    dbx_domain_dir = dbx_target / "projects" / "commerce" / "orders"
+    job_yaml = (dbx_domain_dir / "resources" / "commerce_orders_job.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "max_concurrent_runs: 1" in job_yaml
+    assert "table_update:" in job_yaml
+    assert "condition: ALL_UPDATED" in job_yaml
+
+    connector_yaml = (
+        dbx_domain_dir / "resources" / "commerce_orders_bronze_connector.yml"
+    ).read_text(encoding="utf-8")
+    assert "ingestion_definition:" in connector_yaml
+    assert 'scd_type: "SCD_TYPE_1"' in connector_yaml
+
+    metric_view_path = (
+        dbx_domain_dir
+        / "dataplatform"
+        / "commerce_orders"
+        / "config"
+        / "gold_orders_metrics.yml"
+    )
+    assert metric_view_path.is_file()
+    assert 'version: "1.1"' in metric_view_path.read_text(encoding="utf-8")
+
+    # Validate the entire Databricks repo including the new UC Metric View.
+    dbx_val = validate_platform_repository(dbx_target)
+    assert dbx_val.is_valid, dbx_val.errors
+    assert dbx_val.checked_files >= 4
 
 
 def test_dp_validate_catches_format_guardrails_and_bad_yamls(tmp_path: Path) -> None:
@@ -240,6 +304,54 @@ format_version = 3
     assert "ICEBERG_V3_WRITE_UNSUPPORTED" in daft_codes
     assert "DAFT_CATALOG_URI_MISSING" in daft_codes
     assert "QA_YAML_INVALID" in daft_codes
+
+    # 3. Databricks legacy runtime warning + invalid Metric View YAML errors.
+    dbx_dir = tmp_path / "bad_dbx"
+    cfg_dir = (
+        dbx_dir
+        / "projects"
+        / "commerce"
+        / "orders"
+        / "dataplatform"
+        / "commerce_orders"
+        / "config"
+    )
+    cfg_dir.mkdir(parents=True)
+    (dbx_dir / "platform.toml").write_text(
+        """
+[platform]
+name = "bad-dbx"
+default_environment = "dev"
+adapter = "databricks"
+
+[environments.dev.adapter_options]
+serverless = true
+runtime_version = "16.4"
+enable_auto_cdf = false
+""".strip(),
+        encoding="utf-8",
+    )
+    (cfg_dir / "gold_orders_metrics.yml").write_text(
+        """
+version: "0.1"
+source: ""
+joins:
+  - name: bad_join
+    source: silver.crm.customers
+    cardinality: many_to_many
+measures: []
+""".strip(),
+        encoding="utf-8",
+    )
+    bad_dbx = validate_platform_repository(dbx_dir)
+    dbx_error_codes = {issue.code for issue in bad_dbx.errors}
+    dbx_warn_codes = {issue.code for issue in bad_dbx.warnings}
+    assert "METRIC_VIEW_VERSION_UNSUPPORTED" in dbx_error_codes
+    assert "METRIC_VIEW_SOURCE_MISSING" in dbx_error_codes
+    assert "METRIC_VIEW_MEASURES_MISSING" in dbx_error_codes
+    assert "METRIC_VIEW_JOIN_INVALID" in dbx_error_codes
+    assert "DATABRICKS_RUNTIME_LEGACY" in dbx_warn_codes
+    assert "DATABRICKS_AUTO_CDF_DISABLED" in dbx_warn_codes
 
 
 def test_dp_audit_outputs_json_markdown_and_enforces_min_score(

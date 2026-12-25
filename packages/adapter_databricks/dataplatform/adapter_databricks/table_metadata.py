@@ -72,6 +72,9 @@ INGESTION_PATTERN_KEY = "dataplatform.ingestion.pattern"
 COMMON_DELTA_PROPERTIES: dict[str, TablePropertyType] = {
     "delta.appendOnly": TablePropertyType.BOOLEAN,
     "delta.changeDataFeedEnabled": TablePropertyType.BOOLEAN,
+    "delta.enableChangeDataFeed": TablePropertyType.BOOLEAN,
+    "delta.enableDeletionVectors": TablePropertyType.BOOLEAN,
+    "delta.enableRowTracking": TablePropertyType.BOOLEAN,
     "delta.dataSkippingNumIndexedCols": TablePropertyType.INTEGER,
     "delta.deletedFileRetentionDuration": TablePropertyType.STRING,
     "delta.logRetentionDuration": TablePropertyType.STRING,
