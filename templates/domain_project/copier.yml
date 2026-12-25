@@ -1,0 +1,48 @@
+_min_copier_version: "9.4.0"
+_templates_suffix: .tmpl
+_envops:
+  block_start_string: "[%"
+  block_end_string: "%]"
+  variable_start_string: "[["
+  variable_end_string: "]]"
+  comment_start_string: "[#"
+  comment_end_string: "#]"
+
+domain:
+  type: str
+  help: "Business domain name (e.g. billing, crm, inventory)"
+  validator: "[% if not domain or not (domain | regex_search('^[a-z][a-z0-9_]*$')) %]Use lowercase snake_case.[% endif %]"
+
+table_group:
+  type: str
+  help: "Table group / entity name within the domain (e.g. invoices, customers)"
+  validator: "[% if not table_group or not (table_group | regex_search('^[a-z][a-z0-9_]*$')) %]Use lowercase snake_case.[% endif %]"
+
+project_slug:
+  type: str
+  default: "[[ domain ]]_[[ table_group ]]"
+
+source_profile:
+  type: str
+  help: "BYO-Bronze CDC metadata profile"
+  choices:
+    - raw
+    - fivetran
+    - airbyte
+    - debezium
+    - change_feed
+  default: raw
+
+orchestrator:
+  type: str
+  help: "Optional workflow definition to generate alongside scheduler-agnostic tasks"
+  choices:
+    - none
+    - github_actions
+    - databricks_bundles
+  default: none
+
+_exclude:
+  - copier.yml
+  - "[% if orchestrator != 'databricks_bundles' %]resources[% endif %]"
+  - "[% if orchestrator != 'github_actions' %].github[% endif %]"

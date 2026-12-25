@@ -1,0 +1,96 @@
+"""Scheduler-agnostic Silver pipeline task for [[ domain ]].[[ table_group ]]."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from dataplatform.core.adapter_registry import create_table_store
+from dataplatform.core.logger import get_logger
+from dataplatform.core.platform_config import load_platform_config
+from dataplatform.core.table_store import (
+    TableStore,
+    TableVersionInfo,
+    WriteSpec,
+    WriteStrategy,
+)
+from dataplatform.transformation.cleanser import cleanse_tables
+from dataplatform.transformation.config_reader import (
+    load_quality_rules,
+    load_transform_config,
+)
+from dataplatform.transformation.data_loader import load_tables_from_config
+from dataplatform.transformation.quality_runner import NarwhalsQualityEngine
+from dataplatform.transformation.transform_validator import validate_transformed_frame
+
+from dataplatform.[[ project_slug ]].transforms.silver_[[ table_group ]] import (
+    transform_silver_[[ table_group ]],
+)
+
+logger = get_logger(__name__)
+
+SILVER_TARGET_TABLE = "silver.[[ domain ]].[[ table_group ]]"
+QUARANTINE_TARGET_TABLE = "quarantine.[[ domain ]].[[ table_group ]]"
+
+
+def run_silver_[[ table_group ]](
+    table_store: TableStore | None = None,
+    *,
+    config_dir: Path | None = None,
+    environment: str | None = None,
+) -> tuple[TableVersionInfo, int]:
+    """Execute Bronze -> Silver cleansing, QA quarantine split, and upsert."""
+    store = table_store or create_table_store(
+        load_platform_config(), environment=environment
+    )
+    resolved_config_dir = config_dir or (Path(__file__).resolve().parent.parent / "config")
+    table_configs = load_transform_config(
+        "silver_[[ table_group ]].yml",
+        config_dir=resolved_config_dir,
+    )
+    qa_rules = load_quality_rules(
+        "silver_[[ table_group ]]_qa.yml",
+        config_dir=resolved_config_dir / "qa",
+    )
+
+    loaded_tables = load_tables_from_config(store, table_configs)
+    cleansed_tables = cleanse_tables(loaded_tables, table_configs)
+    candidate_df = transform_silver_[[ table_group ]](cleansed_tables["[[ table_group ]]"])
+    validate_transformed_frame(candidate_df, table_configs)
+
+    qa_result = NarwhalsQualityEngine().apply_quality_rules(candidate_df, qa_rules)
+    if qa_result.has_quarantined_rows:
+        logger.warning(
+            "Routing %d quarantined row(s) to %s.",
+            qa_result.quarantine_rows,
+            QUARANTINE_TARGET_TABLE,
+        )
+        store.write_table(
+            qa_result.quarantine_df,
+            QUARANTINE_TARGET_TABLE,
+            WriteSpec(strategy=WriteStrategy.OVERWRITE),
+        )
+
+    version_info = store.write_table(
+        qa_result.valid_df,
+        SILVER_TARGET_TABLE,
+        WriteSpec(
+            strategy=WriteStrategy.UPSERT_KEYS,
+            key_columns=("record_id",),
+        ),
+    )
+    return version_info, qa_result.quarantine_rows
+
+
+def main() -> None:
+    """CLI entry point callable from Databricks Workflows, GitHub Actions, or Dagster."""
+    version_info, quarantined = run_silver_[[ table_group ]]()
+    logger.info(
+        "Completed %s (version=%s, quarantined=%d).",
+        SILVER_TARGET_TABLE,
+        version_info.version,
+        quarantined,
+    )
+
+
+if __name__ == "__main__":
+    main()

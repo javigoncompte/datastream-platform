@@ -1,0 +1,17 @@
+[[ table_group ]]:
+  table_name: "bronze.[[ domain ]].[[ table_group ]]"
+  target_table_name: "silver.[[ domain ]].[[ table_group ]]"
+  read_cdc: false
+  source_profile: "[[ source_profile ]]"
+  rename_columns: []
+  standardize_date_columns: []
+  select_columns:
+    - record_id
+    - status
+  normalize_column_values:
+    - status
+  deduplicate_keys:
+    - record_id
+  column_order:
+    - record_id
+    - status

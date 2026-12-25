@@ -1,0 +1,42 @@
+[project]
+name = "dp-cli"
+version = "0.1.0"
+description = "Data Platform CLI: init, update, new-domain, validate, and audit"
+readme = "README.md"
+authors = [{ name = "javigoncompte" }]
+requires-python = ">=3.12"
+dependencies = [
+    "copier>=9.4.0",
+    "core",
+    "rich>=13.9.0",
+    "ruamel-yaml>=0.18.14",
+    "transformation",
+    "typer>=0.15.0",
+]
+
+[project.scripts]
+dp = "dataplatform.cli.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "adapter-local",
+    "polars>=1.30.0",
+    "pytest>=8.3.5",
+    "ruff",
+    "ty",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["dataplatform"]
+
+[tool.uv.sources]
+core = { workspace = true }
+transformation = { workspace = true }
+adapter-local = { workspace = true }

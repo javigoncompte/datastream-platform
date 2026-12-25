@@ -1,0 +1,33 @@
+[project]
+name = "[[ project_slug ]]"
+version = "0.1.0"
+description = "[[ domain ]] [[ table_group ]] medallion pipeline"
+requires-python = ">=3.12"
+dependencies = [
+    "core",
+    "transformation",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "adapter-local",
+    "polars>=1.30.0",
+    "pytest>=8.3.5",
+    "ruff",
+    "ty",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["dataplatform"]
+
+[tool.uv.sources]
+core = { workspace = true }
+transformation = { workspace = true }
+adapter-local = { workspace = true }

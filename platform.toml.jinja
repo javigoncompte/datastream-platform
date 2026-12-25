@@ -1,0 +1,102 @@
+[platform]
+name = "{{ project_slug }}"
+default_environment = "local"
+adapter = "{{ engine }}"
+
+[catalog]
+bronze = "bronze"
+silver = "silver"
+gold = "gold"
+quarantine = "quarantine"
+
+[environments.local]
+catalog_prefix = ""
+shared_bronze_catalog = false
+isolated_bronze_schemas = []
+unprefixed_catalogs = ["sandbox"]
+
+[environments.local.adapter_options]
+{% if engine == "motherduck" -%}
+mode = "ducklake"
+database = ":memory:"
+ducklake_metadata_uri = ".local_lakehouse/{catalog}.ducklake"
+ducklake_data_path = ".local_lakehouse/data/{catalog}"
+{% elif engine == "daft" -%}
+catalog_kind = "iceberg_sql"
+catalog_name = "{{ project_slug }}_local"
+uri = "sqlite:///.local_lakehouse/iceberg.db"
+warehouse = "file://.local_lakehouse/warehouse"
+format_version = 2
+{% else -%}
+serverless = true
+{% endif %}
+
+[environments.dev]
+catalog_prefix = "dev_"
+shared_bronze_catalog = true
+isolated_bronze_schemas = []
+unprefixed_catalogs = ["sandbox"]
+
+[environments.dev.adapter_options]
+{% if engine == "motherduck" -%}
+mode = "{{ catalog_backend }}"
+database = "md:{{ project_slug }}_dev"
+token_env_var = "MOTHERDUCK_TOKEN"
+{% if catalog_backend == "iceberg_rest" -%}
+iceberg_endpoint = "https://catalog.example.com/iceberg"
+iceberg_warehouse = "{{ project_slug }}_dev"
+iceberg_access_delegation_mode = "vended_credentials"
+{% else -%}
+ducklake_metadata_uri = "md:{{ project_slug }}_dev"
+{% endif -%}
+{% elif engine == "daft" -%}
+catalog_kind = "{{ catalog_backend }}"
+catalog_name = "{{ project_slug }}_dev"
+{% if catalog_backend == "s3_tables" -%}
+s3_table_bucket_arn = "arn:aws:s3tables:us-east-1:000000000000:bucket/{{ project_slug }}-dev"
+region_name = "us-east-1"
+{% else -%}
+uri = "https://catalog.example.com/iceberg"
+warehouse = "{{ project_slug }}_dev"
+access_delegation_mode = "vended-credentials"
+{% endif -%}
+format_version = 2
+{% else -%}
+serverless = true
+secret_scope = "{{ project_slug }}-dev"
+{% endif %}
+
+[environments.prod]
+catalog_prefix = ""
+shared_bronze_catalog = false
+isolated_bronze_schemas = []
+unprefixed_catalogs = ["sandbox"]
+
+[environments.prod.adapter_options]
+{% if engine == "motherduck" -%}
+mode = "{{ catalog_backend }}"
+database = "md:{{ project_slug }}_prod"
+token_env_var = "MOTHERDUCK_TOKEN"
+{% if catalog_backend == "iceberg_rest" -%}
+iceberg_endpoint = "https://catalog.example.com/iceberg"
+iceberg_warehouse = "{{ project_slug }}_prod"
+iceberg_access_delegation_mode = "vended_credentials"
+{% else -%}
+ducklake_metadata_uri = "md:{{ project_slug }}_prod"
+{% endif -%}
+{% elif engine == "daft" -%}
+catalog_kind = "{{ catalog_backend }}"
+catalog_name = "{{ project_slug }}_prod"
+{% if catalog_backend == "s3_tables" -%}
+s3_table_bucket_arn = "arn:aws:s3tables:us-east-1:000000000000:bucket/{{ project_slug }}-prod"
+region_name = "us-east-1"
+{% else -%}
+uri = "https://catalog.example.com/iceberg"
+warehouse = "{{ project_slug }}_prod"
+access_delegation_mode = "vended-credentials"
+{% endif -%}
+format_version = 2
+{% else -%}
+serverless = true
+secret_scope = "{{ project_slug }}-prod"
+{% endif %}

@@ -27,6 +27,7 @@ dev = [
     "adapter-motherduck",
     "adapter-daft",
     "adapter-databricks",
+    "dp-cli",
     "transformation",
     "evalgen",
 ]
@@ -42,6 +43,7 @@ adapter-local = { workspace = true }
 adapter-motherduck = { workspace = true }
 adapter-daft = { workspace = true }
 adapter-databricks = { workspace = true }
+dp-cli = { workspace = true }
 transformation = { workspace = true }
 evalgen = { workspace = true }
 
