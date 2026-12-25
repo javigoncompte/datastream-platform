@@ -1,0 +1,63 @@
+[project]
+name = "{{ project_name }}"
+version = "0.1.0"
+requires-python = ">=3.13,<3.15"
+dependencies = [
+    "core",
+    "transformation",
+    "adapter-local",
+    "dp-cli",
+{% if engine == "motherduck" %}
+    "adapter-motherduck",
+{% elif engine == "daft" %}
+    "adapter-daft",
+{% elif engine == "databricks" %}
+    "adapter-databricks",
+{% endif %}
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.5",
+    "ruff>=0.14.10",
+    "ty>=0.0.5",
+    "polars>=1.36.1",
+]
+
+[tool.una]
+namespace = "dataplatform"
+
+[tool.uv.workspace]
+members = ["projects/*/*", "packages/*"]
+
+[tool.uv.sources]
+core = { workspace = true }
+transformation = { workspace = true }
+adapter-local = { workspace = true }
+dp-cli = { workspace = true }
+{% if engine == "motherduck" -%}
+adapter-motherduck = { workspace = true }
+{% elif engine == "daft" -%}
+adapter-daft = { workspace = true }
+{% elif engine == "databricks" -%}
+adapter-databricks = { workspace = true }
+{% endif %}
+
+[tool.ruff]
+fix = true
+line-length = 88
+indent-width = 4
+
+[tool.ruff.lint]
+select = ["I", "E", "F", "B", "N"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["dataplatform"]
+
+[tool.pytest.ini_options]
+pythonpath = ["packages/*", "projects/*/*"]
+testpaths = ["packages", "projects"]
+
+[tool.ty.environment]
+python = "./.venv/bin/python"
+python-version = "3.13"

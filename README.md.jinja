@@ -1,0 +1,19 @@
+# {{ project_name }}
+
+Engine-agnostic medallion data platform scaffolded with **{{ engine }}** (`{{ catalog_backend }}`), **Narwhals** transformations, BYO-Bronze ingestion profiles, and quarantine QA.
+
+## Quickstart
+
+```bash
+uv sync
+uv run dp validate
+uv run dp audit
+uv run dp new-domain billing invoices
+uv run pytest
+```
+
+## Updating from the upstream blueprint
+
+```bash
+uv run dp update
+```

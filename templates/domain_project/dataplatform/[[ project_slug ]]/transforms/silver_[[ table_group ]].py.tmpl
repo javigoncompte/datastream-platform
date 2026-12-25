@@ -1,0 +1,15 @@
+"""Pure Narwhals Silver business transform for [[ domain ]].[[ table_group ]]."""
+
+from __future__ import annotations
+
+from typing import TypeVar
+
+import narwhals as nw
+
+FrameT = TypeVar("FrameT")
+
+
+@nw.narwhalify
+def transform_silver_[[ table_group ]](source_df: FrameT) -> FrameT:
+    """Apply domain-specific Silver business logic lazily across any engine."""
+    return source_df

@@ -1,0 +1,85 @@
+_min_copier_version: "9.4.0"
+_answers_file: .copier-answers.yml
+_templates_suffix: .jinja
+
+project_name:
+  type: str
+  help: "Display name for your data platform repository (e.g. acme-data-platform)"
+  default: acme-data-platform
+  validator: "{% if not project_name or not (project_name | regex_search('^[A-Za-z0-9][A-Za-z0-9._-]*$')) %}Use letters, numbers, dots, hyphens, or underscores.{% endif %}"
+
+project_slug:
+  type: str
+  help: "Python-safe platform identifier used in platform.toml"
+  default: "{{ project_name | lower | replace('-', '_') | replace('.', '_') }}"
+
+engine:
+  type: str
+  help: "Primary lakehouse compute & storage adapter"
+  choices:
+    "MotherDuck + DuckLake / Iceberg REST": motherduck
+    "Daft + PyIceberg v2 (REST / S3 Tables)": daft
+    "Databricks (Unity Catalog + Delta Lake)": databricks
+  default: motherduck
+
+catalog_backend:
+  type: str
+  help: "Catalog backend for the chosen engine"
+  default: >-
+    {%- if engine == 'motherduck' -%}ducklake
+    {%- elif engine == 'daft' -%}iceberg_rest
+    {%- else -%}unity_catalog
+    {%- endif -%}
+  choices:
+    - ducklake
+    - iceberg_rest
+    - s3_tables
+    - iceberg_sql
+    - unity_catalog
+
+orchestrator:
+  type: str
+  help: "Default workflow orchestrator scaffolded for new domains"
+  default: "{{ 'databricks_bundles' if engine == 'databricks' else 'github_actions' }}"
+  choices:
+    - github_actions
+    - databricks_bundles
+    - dagster
+    - none
+
+include_terraform:
+  type: bool
+  help: "Include Terraform infrastructure modules"
+  default: false
+
+include_examples:
+  type: bool
+  help: "Include optional third-party connector examples (e.g. Google Maps)"
+  default: false
+
+_exclude:
+  - /copier.yml
+  - "!templates/domain_project/copier.yml"
+  - /uv.lock
+  - /.git
+  - /.venv
+  - /.amp
+  - /.pytest_cache
+  - /.ruff_cache
+  - /.local_lakehouse
+  - /fixtures
+  - /typings
+  - /platform
+  - /scripts
+  - /projects/llm_eval
+  - /packages/evalgen
+  - /mcp-databricks-server
+  - "{% if engine != 'databricks' %}/packages/adapter_databricks{% endif %}"
+  - "{% if engine != 'databricks' %}/databricks.yml{% endif %}"
+  - "{% if engine != 'databricks' %}/resources{% endif %}"
+  - "{% if engine != 'databricks' %}/.github/workflows/databricks_deploy.yml{% endif %}"
+  - "{% if engine != 'motherduck' %}/packages/adapter_motherduck{% endif %}"
+  - "{% if engine != 'daft' %}/packages/adapter_daft{% endif %}"
+  - "{% if not include_terraform %}/terraform{% endif %}"
+  - "{% if include_terraform and engine != 'databricks' %}/terraform/modules/databricks{% endif %}"
+  - "{% if not include_examples %}/examples{% endif %}"

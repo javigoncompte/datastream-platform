@@ -1,0 +1,9 @@
+resources:
+  jobs:
+    silver_[[ project_slug ]]_job:
+      name: "silver_[[ project_slug ]]"
+      tasks:
+        - task_key: run_silver_[[ table_group ]]
+          python_wheel_task:
+            package_name: "[[ project_slug ]]"
+            entry_point: "run_silver_[[ table_group ]]"

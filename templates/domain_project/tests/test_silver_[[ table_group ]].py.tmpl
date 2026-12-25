@@ -1,0 +1,50 @@
+"""Offline LocalTableStore tests for the [[ domain ]].[[ table_group ]] pipeline."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import polars as pl
+
+from dataplatform.adapter_local.local_table_store import LocalTableStore
+from dataplatform.core.platform_config import EnvironmentConfig, PlatformConfig
+from dataplatform.core.table_store import WriteSpec, WriteStrategy
+
+from dataplatform.[[ project_slug ]].tasks.run_silver_[[ table_group ]] import (
+    QUARANTINE_TARGET_TABLE,
+    SILVER_TARGET_TABLE,
+    run_silver_[[ table_group ]],
+)
+
+
+def test_silver_[[ table_group ]]_end_to_end(tmp_path: Path) -> None:
+    platform_config = PlatformConfig(
+        name="[[ project_slug ]]-test",
+        default_environment="local",
+        adapter="local",
+        environments={
+            "local": EnvironmentConfig(
+                adapter_options={"root_dir": str(tmp_path / "lakehouse")}
+            )
+        },
+    )
+    store = LocalTableStore(platform_config=platform_config)
+    store.write_table(
+        pl.DataFrame({
+            "record_id": ["rec-1", "rec-2", "  "],
+            "status": [" Active ", "Pending!", "Broken"],
+        }),
+        "bronze.[[ domain ]].[[ table_group ]]",
+        WriteSpec(strategy=WriteStrategy.OVERWRITE),
+    )
+
+    version_info, quarantined = run_silver_[[ table_group ]](table_store=store)
+    assert version_info.row_count == 2
+    assert quarantined == 1
+
+    silver_df = store.read_table(SILVER_TARGET_TABLE).collect().sort("record_id")
+    assert silver_df["record_id"].to_list() == ["rec-1", "rec-2"]
+    assert silver_df["status"].to_list() == ["active", "pending_"]
+
+    quarantine_df = store.read_table(QUARANTINE_TARGET_TABLE).collect()
+    assert len(quarantine_df) == 1
