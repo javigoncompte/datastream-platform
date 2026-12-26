@@ -7,6 +7,8 @@ This repository is a multi-engine **Data Platform-in-a-Box** monorepo managed wi
 ```text
 datastream-platform/
 ├── AGENTS.md                         # Coding-agent guardrails (shipped to customer repos)
+├── .agents/rules/                    # Guidelines that AGENTS.md points to
+├── skills/                           # Skills customers install with `npx skills add`
 ├── platform.toml                     # Declarative environments, catalog prefixes, adapter config
 ├── copier.yml                        # Upstream blueprint configuration with conditional _exclude
 ├── packages/

@@ -3,22 +3,21 @@
 ## Silver / Gold Transform Config (`config/silver_<entity>.yml`)
 
 ```yaml
-table_name: "bronze.billing.invoices"
-read_cdc: false
-source_profile: "fivetran"  # raw | fivetran | airbyte | debezium | change_feed | lakeflow_connect | zerobus
-rename_columns:
-  - original_name: "inv_id"
-    new_name: "invoice_id"
-standardize_date_columns:
-  - original_name: "created_at"
-    new_name: "created"
-select_columns:
-  - "invoice_id"
-  - "status"
-normalize_column_values:
-  - "status"
-order_columns:
-  - "invoice_id"
+invoices:
+  table_name: "bronze.billing.invoices"
+  target_table_name: "silver.billing.invoices"
+  source_profile: "fivetran"  # raw | fivetran | airbyte | debezium | change_feed | lakeflow_connect | zerobus
+  rename_columns:
+    - original_name: "inv_id"
+      new_name: "invoice_id"
+  standardize_date_columns:  # adds created_timestamp and created_date
+    - original_name: "created_at"
+      new_name: "created"
+  select_columns: [invoice_id, status, created_timestamp, created_date, updated_at]
+  normalize_column_values: [status]
+  deduplicate_keys: [invoice_id]
+  deduplicate_order_by: [updated_at]  # keeps the latest row
+  column_order: [invoice_id]
 ```
 
 ## Quarantine QA Rules (`config/qa/silver_<entity>_qa.yml`)

@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "dataplatform-catalog": {
-      "command": "uv",
-      "args": ["run", "dp-mcp"]
-    }
-  }
-}
