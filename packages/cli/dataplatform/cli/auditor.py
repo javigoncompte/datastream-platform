@@ -302,11 +302,9 @@ def audit_platform_repository(repo_root: Path | str) -> AuditReport:
     )
 
     # 7. AI coding-agent governance rules
-    has_agent_rules = (
-        (resolved_root / "AGENTS.md").is_file()
-        or (resolved_root / ".ruler").is_dir()
-        or (resolved_root / ".cursor" / "rules").is_dir()
-    )
+    has_agent_rules = (resolved_root / "AGENTS.md").is_file() or (
+        resolved_root / ".agents" / "rules"
+    ).is_dir()
     checks.append(
         AuditCheckResult(
             check_id="ai_agent_rules",
@@ -315,14 +313,14 @@ def audit_platform_repository(repo_root: Path | str) -> AuditReport:
             weight=10,
             detail=(
                 "Repository includes agent rule definitions "
-                "(AGENTS.md / .ruler / .cursor)."
+                "(AGENTS.md / .agents/rules)."
                 if has_agent_rules
                 else "No AI coding-agent rules found."
             ),
             remediation=(
                 None
                 if has_agent_rules
-                else "Add AGENTS.md or .ruler/ rules enforcing Narwhals, "
+                else "Add AGENTS.md or .agents/rules enforcing Narwhals, "
                 "idempotency, and QA contracts."
             ),
         )
