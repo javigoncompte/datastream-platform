@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -31,7 +32,9 @@ from dataplatform.adapter_databricks.table_metadata import (
     TablePropertyType,
 )
 from dataplatform.adapter_databricks.workspace import (
+    DatabricksAdapterOptions,
     DatabricksSecretProvider,
+    create_spark_session,
     detect_workspace_environment,
 )
 from dataplatform.core.adapter_registry import (
@@ -351,3 +354,27 @@ feature_lookups:
     assert len(lookups) == 1
     assert captured[0]["table_name"] == "feature_store.crm.member_features"
     assert captured[0]["lookback_window"].days == 30
+
+
+@pytest.mark.parametrize(
+    ("runtime_version", "expected_calls"),
+    [("client.6", ["getOrCreate"]), (None, ["serverless", "getOrCreate"])],
+)
+def test_create_spark_session_reuses_the_platform_session_on_databricks(
+    monkeypatch: pytest.MonkeyPatch,
+    runtime_version: str | None,
+    expected_calls: list[str],
+) -> None:
+    builder = MagicMock()
+    builder.serverless.return_value = builder
+    connect_module = MagicMock()
+    connect_module.DatabricksSession.builder = builder
+    monkeypatch.setitem(sys.modules, "databricks.connect", connect_module)
+    if runtime_version is None:
+        monkeypatch.delenv("DATABRICKS_RUNTIME_VERSION", raising=False)
+    else:
+        monkeypatch.setenv("DATABRICKS_RUNTIME_VERSION", runtime_version)
+
+    create_spark_session(DatabricksAdapterOptions(serverless=True))
+
+    assert [call[0] for call in builder.method_calls] == expected_calls

@@ -8,7 +8,6 @@ requires-python = ">=3.12"
 dynamic = ["una"]
 dependencies = [
     "core",
-    "databricks-connect~=19.4.0; python_version == '3.12'",
     "databricks-sdk>=0.180.0",
     "databricks-sqlalchemy~=2.0.7",
     "narwhals>=1.40.0",
@@ -34,7 +33,9 @@ requires = ["hatchling", "hatch-una"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
+# Databricks provides databricks-connect at run time, so the wheel must not pin it.
 dev = [
+    "databricks-connect~=19.4.0; python_version == '3.12'",
     "polars>=1.30.0",
     "pytest>=8.3.5",
     "ruff",

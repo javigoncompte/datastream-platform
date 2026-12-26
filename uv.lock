@@ -101,7 +101,6 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "core", editable = "packages/core" },
-    { name = "databricks-connect", marker = "python_full_version == '3.12.*'", specifier = "~=19.4.0" },
     { name = "databricks-feature-engineering", marker = "extra == 'ml'", specifier = ">=0.12.1" },
     { name = "databricks-labs-dqx", marker = "extra == 'dqx'", specifier = ">=0.4.0" },
     { name = "databricks-sdk", specifier = ">=0.180.0" },
@@ -118,6 +117,7 @@ provides-extras = ["dqx", "ml", "zerobus"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "databricks-connect", marker = "python_full_version == '3.12.*'", specifier = "~=19.4.0" },
     { name = "polars", specifier = ">=1.30.0" },
     { name = "pytest", specifier = ">=8.3.5" },
     { name = "ruff" },
