@@ -3,11 +3,13 @@
 bundle:
   name: dataplatform
   uuid: a86b884e-018c-4c81-88db-8ef02629656d
-  databricks_cli_version: ">= 0.248.0"
+  databricks_cli_version: ">= 1.33.0"
 sync:
   exclude:
     - "*.pyc"
     - "typings"
+    - ".agents"
+    - ".codex"
     - ".cursor"
     - "pytest_cache"
     - ".vscode"
