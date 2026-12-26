@@ -27,7 +27,7 @@ The audit checks structure. A new repository with no real pipeline scores 100, s
 - An `error` rule covers the key and each value the business relies on, such as amounts and statuses.
 - Rows deleted at the source are handled. Silver keeps a row that an earlier run loaded.
 - The test includes a duplicate and a bad row, not only clean data.
-- Something runs the pipeline on a schedule. GitHub ignores workflows inside `projects/`.
+- Something runs the pipeline on a schedule. GitHub runs only workflows in the root `.github/workflows/`, and ignores any inside `projects/`.
 - No credential is in the repository. `dp-eval` checks only `packages/`.
 
 When data exists, check null rates and quarantine counts with the `get_table_health` tool of the repository's `dp-mcp` server, or query the tables directly if your agent is not connected to it, and compare one Gold number with the source.

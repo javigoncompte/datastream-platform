@@ -39,6 +39,8 @@ scripts/setup_platform.sh \
   --domain finance/invoice:airbyte
 ```
 
+Add `--orchestrator github_actions` when the user wants daily runs without Databricks. On Databricks, the script generates jobs by default.
+
 Name each domain after a business area and each table with a singular noun. Start with the two to four tables that the first question needs. The part after the colon says how the data arrives; use `raw` for file exports.
 
 The script needs `git` and `uv`. If `uv` is missing, ask before you install it. If the script fails, fix the cause it reports and run it again with a new or emptied directory. It uses the latest release of the public blueprint; pass `--template` and `--ref` only when the user gives you another source.
@@ -85,5 +87,6 @@ Keep credentials in environment variables. MotherDuck reads `MOTHERDUCK_TOKEN`. 
 
 ## Known limits
 
-- Nothing runs on a schedule yet. `dp new-domain --orchestrator github_actions` generates a workflow inside the project folder, where GitHub does not run it; move it to the root `.github/workflows/` and add a `schedule` trigger.
+- Scheduled runs need setup by the user. GitHub workflows run daily against `prod` once they are on the default branch, and they fail until the credentials exist: the secret `MOTHERDUCK_TOKEN`, or for Daft on AWS the variable `AWS_ROLE_ARN`. Databricks jobs need a deployment; use the `configuring-databricks-runtime-19` skill.
+- The schedule runs the Silver step only. Bronze loaders and Gold tables that you write need their own steps in the workflow or job.
 - Local files are the tested path for MotherDuck. Check the `dev` settings in `platform.toml` against the user's account before the first cloud run.
