@@ -172,6 +172,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "mcp-catalog" },
     { name = "polars" },
     { name = "pytest" },
     { name = "ruff" },
@@ -188,6 +189,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "mcp-catalog", editable = "packages/mcp_catalog" },
     { name = "polars", specifier = ">=1.30.0" },
     { name = "pytest", specifier = ">=8.3.5" },
     { name = "ruff" },
@@ -1302,7 +1304,7 @@ dev = [
     { name = "adapter-motherduck", editable = "packages/adapter_motherduck" },
     { name = "ai-eval", editable = "packages/ai_eval" },
     { name = "core", editable = "packages/core" },
-    { name = "databricks-bundles", specifier = ">=0.257.0" },
+    { name = "databricks-bundles", specifier = ">=1.33.0" },
     { name = "databricks-connect", marker = "python_full_version == '3.12.*'", specifier = "~=19.4.0" },
     { name = "databricks-sdk", specifier = ">=0.180.0" },
     { name = "dp-cli", editable = "packages/cli" },

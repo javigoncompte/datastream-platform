@@ -20,7 +20,7 @@ on:
 
 env:
   PYTHON_VERSION: '3.12.3'
-  DATABRICKS_CLI_VERSION: 'v0.261.0'
+  DATABRICKS_CLI_VERSION: 'v1.33.0'
   UV_VERSION: '0.6.17'
 
 jobs:
@@ -52,7 +52,7 @@ jobs:
 
       - name: Setup Databricks Auth
         run: |
-          databricks configure --host $DATABRICKS_HOST --token $DATABRICKS_TOKEN --profile $DATABRICKS_CONFIG_PROFILE
+          echo "$DATABRICKS_TOKEN" | databricks configure --host "$DATABRICKS_HOST" --profile "$DATABRICKS_CONFIG_PROFILE"
 
       - name: Validate Bundle
         working-directory: ${{ inputs.project_path }}
