@@ -13,7 +13,7 @@ QUESTIONS = {
     "revenue_usd": "SELECT region, revenue_usd FROM gold.sales.regional_revenue",
     "overdue_usd": "SELECT region, overdue_usd FROM gold.finance.overdue_receivables",
 }
-EXPECTED_QUARANTINED_ORDERS = 61
+EXPECTED_QUARANTINED_ORDERS = 72
 
 
 def main() -> None:

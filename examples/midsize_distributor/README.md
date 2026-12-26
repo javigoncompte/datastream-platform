@@ -10,7 +10,7 @@ The answers need three systems that do not agree with each other:
 | System | Arrives through | Problems in the data |
 | --- | --- | --- |
 | CRM customers | Fivetran | Inconsistent region names, deleted accounts |
-| ERP orders | Nightly exports | Old versions, repeated rows, negative totals, a missing ID |
+| ERP orders | Nightly exports | Old versions, repeated rows, negative totals, missing IDs |
 | Billing invoices | Airbyte | Unpaid versions sent before the payment, voided invoices |
 
 Run it in a new directory:

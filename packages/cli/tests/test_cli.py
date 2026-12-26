@@ -361,6 +361,53 @@ measures: []
     assert "DATABRICKS_AUTO_CDF_DISABLED" in dbx_warn_codes
 
 
+@pytest.mark.parametrize(
+    ("qa_yaml", "uncovered"),
+    [
+        (None, ["order_id", "line"]),
+        ("[]", ["order_id", "line"]),
+        (
+            "- {function: is_not_null, criticality: warn, "
+            "arguments: {column: order_id}}\n"
+            "- {function: is_not_null, arguments: {column: line}}",
+            ["order_id"],
+        ),
+        (
+            "- {function: is_unique, "
+            "arguments: {columns: [order_id, line], allow_null: true}}",
+            ["order_id", "line"],
+        ),
+        ("- {function: is_unique, arguments: {columns: [order_id, line]}}", []),
+    ],
+)
+def test_dp_validate_requires_blocking_rule_for_each_deduplicate_key(
+    tmp_path: Path, qa_yaml: str | None, uncovered: list[str]
+) -> None:
+    (tmp_path / "platform.toml").write_text(
+        '[platform]\nname = "acme"\ndefault_environment = "local"\n'
+        'adapter = "local"\n[environments.local]\n',
+        encoding="utf-8",
+    )
+    config_dir = tmp_path / "projects" / "sales" / "order" / "config"
+    (config_dir / "qa").mkdir(parents=True)
+    (config_dir / "silver_order.yml").write_text(
+        "order: {table_name: bronze.sales.order, deduplicate_keys: [order_id, line]}",
+        encoding="utf-8",
+    )
+    if qa_yaml is not None:
+        (config_dir / "qa" / "silver_order_qa.yml").write_text(
+            qa_yaml, encoding="utf-8"
+        )
+
+    errors = validate_platform_repository(tmp_path).errors
+    assert {error.code for error in errors} <= {"DEDUPLICATE_KEY_NOT_REQUIRED"}
+    assert [
+        key
+        for key in ("order_id", "line")
+        if any(f"'{key}'" in e.message for e in errors)
+    ] == uncovered
+
+
 def test_dp_audit_outputs_json_markdown_and_enforces_min_score(
     tmp_path: Path,
 ) -> None:

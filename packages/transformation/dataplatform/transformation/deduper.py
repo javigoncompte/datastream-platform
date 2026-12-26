@@ -30,7 +30,11 @@ def deduplicate_frame(
     keep: KeepStrategy = "any",
     order_by: Sequence[str] | None = None,
 ) -> FrameT:
-    """Deduplicate a DataFrame or LazyFrame deterministically across engines."""
+    """Deduplicate a DataFrame or LazyFrame deterministically across engines.
+
+    Rows with a null in any subset column are all kept: without a complete key they
+    cannot be matched, and quality rules must see each one to quarantine it.
+    """
     if keep not in ("first", "last", "any", "none"):
         raise ValueError(
             f"Unsupported keep strategy '{keep}'. "
@@ -61,38 +65,42 @@ def deduplicate_frame(
         order_columns or None,
     )
 
-    deduped_frame: NarwhalsFrame
-    if order_columns:
-        anchor_column = subset_columns[0]
-        ranked_frame = frame.with_columns(
-            nw
-            .col(anchor_column)
-            .is_null()
-            .cum_count()
-            .over(subset_columns, order_by=order_columns)
-            .alias(ROW_NUMBER_TEMP_COLUMN),
-            nw.len().over(subset_columns).alias(GROUP_SIZE_TEMP_COLUMN),
-        )
-        if keep in ("first", "any"):
-            deduped_frame = ranked_frame.filter(nw.col(ROW_NUMBER_TEMP_COLUMN) == 1)
-        elif keep == "last":
-            deduped_frame = ranked_frame.filter(
-                nw.col(ROW_NUMBER_TEMP_COLUMN) == nw.col(GROUP_SIZE_TEMP_COLUMN)
-            )
-        else:
-            deduped_frame = ranked_frame.filter(nw.col(GROUP_SIZE_TEMP_COLUMN) == 1)
-        deduped_frame = deduped_frame.drop([
-            ROW_NUMBER_TEMP_COLUMN,
-            GROUP_SIZE_TEMP_COLUMN,
-        ])
-    elif keep in ("any", "none"):
-        deduped_frame = frame.unique(subset=subset_columns, keep=keep)
-    elif isinstance(frame, nw.DataFrame):
-        deduped_frame = frame.unique(subset=subset_columns, keep=keep)
-    else:
+    is_lazy = not isinstance(frame, nw.DataFrame)
+    if is_lazy and not order_columns and keep in ("first", "last"):
         raise ValueError(
             f"Lazy deduplication with keep='{keep}' requires explicit order_by "
             "columns for deterministic results; provide order_by or use keep='any'."
         )
+
+    deduped_frame: NarwhalsFrame
+    if subset is None and not order_columns:
+        deduped_frame = frame.unique(keep=keep)
+    else:
+        # Lazy engines need an order; with keep='any', any order will do.
+        window_order = order_columns or (subset_columns if is_lazy else None)
+        ranked_frame = frame.with_columns(
+            nw
+            .col(subset_columns[0])
+            .is_null()
+            .cum_count()
+            .over(subset_columns, order_by=window_order)
+            .alias(ROW_NUMBER_TEMP_COLUMN),
+            nw.len().over(subset_columns).alias(GROUP_SIZE_TEMP_COLUMN),
+        )
+        if keep in ("first", "any"):
+            is_kept = nw.col(ROW_NUMBER_TEMP_COLUMN) == 1
+        elif keep == "last":
+            is_kept = nw.col(ROW_NUMBER_TEMP_COLUMN) == nw.col(GROUP_SIZE_TEMP_COLUMN)
+        else:
+            is_kept = nw.col(GROUP_SIZE_TEMP_COLUMN) == 1
+        if subset is not None:
+            is_kept = is_kept | nw.any_horizontal(
+                [nw.col(column).is_null() for column in subset_columns],
+                ignore_nulls=False,
+            )
+        deduped_frame = ranked_frame.filter(is_kept).drop([
+            ROW_NUMBER_TEMP_COLUMN,
+            GROUP_SIZE_TEMP_COLUMN,
+        ])
 
     return from_narwhals_frame(deduped_frame, source_df, keep_narwhals=keep_narwhals)

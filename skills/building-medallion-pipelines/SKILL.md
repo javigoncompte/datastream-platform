@@ -49,7 +49,7 @@ Then replace `record_id` in `key_columns` in `tasks/run_silver_<table>.py` with 
 
 Edit `config/qa/silver_<table>_qa.yml`. An `error` rule sends the row to `quarantine.<domain>.<table>` with the rule name in `_qa_errors`. A `warn` rule only logs. Read `reference/quality-rules.md` for every function and its arguments.
 
-Require the key, limit statuses to known values, and set a range for money. Confirm thresholds with the user when a wrong one would hide real records.
+Every column in `deduplicate_keys` needs an `error` rule that rejects blanks, or `dp validate` fails. Deduplication keeps every row with a blank key, so each one reaches quarantine. Also limit statuses to known values, and set a range for money. Confirm thresholds with the user when a wrong one would hide real records.
 
 ## Load Bronze
 
@@ -107,5 +107,4 @@ Python modules are named `dataplatform.<domain>_<table>`.
 
 - A row deleted at the source stays in Silver if an earlier run loaded it, because Silver writes only insert and update. When deletes matter and Bronze holds one current row per key, change the Silver task to `WriteStrategy.OVERWRITE`. When Bronze appends every version, also remove keys whose latest version is a delete; the profile filter drops only the delete row, so an older version would come back.
 - A run with no bad rows leaves the previous quarantine table in place. The run's last log line gives the current count as `quarantined=N`.
-- Rows with a blank key collapse into one row before the quality rules run, so the quarantine count understates them. Count blank keys in the source and report that number.
 - Python transforms must not import `pyspark`, `duckdb`, or pandas. Engine-specific code belongs in an adapter.

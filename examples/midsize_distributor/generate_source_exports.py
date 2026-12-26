@@ -116,7 +116,7 @@ def export_orders(rng: random.Random, rows: list[dict[str, Any]]) -> pl.DataFram
     negative = [
         {**current[n], "order_id": f"SO-NEG{n}", "total_usd": -50.0} for n in range(60)
     ]
-    missing_id = [{**current[n], "order_id": " "} for n in range(1)]
+    missing_id = [{**current[n], "order_id": " "} for n in range(12)]
     exported = [*current, *stale, *repeated, *negative, *missing_id]
     rng.shuffle(exported)
     return pl.DataFrame(exported).rename({
