@@ -13,11 +13,6 @@ notebook_path = f"{resources_path}/notebook.ipynb"
 datastream_job = Job.from_dict({
     "name": "datastream_job",
     "trigger": {},
-    # "email_notifications": {
-    #     "on_failure": [
-    #         "jcompte@inspirato.io",
-    #     ],
-    # },
     "tasks": [
         {
             "task_key": "notebook_task",
