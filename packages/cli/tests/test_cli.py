@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
+from ruamel.yaml import YAML
 from typer.testing import CliRunner
 
 from dataplatform.cli.auditor import audit_platform_repository
@@ -17,6 +19,7 @@ from dataplatform.core.platform_config import load_platform_config
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 runner = CliRunner()
+yaml = YAML(typ="safe")
 requires_blueprint = pytest.mark.skipif(
     not (REPO_ROOT / "copier.yml").is_file(),
     reason="Rendered customer repositories do not contain the root blueprint.",
@@ -35,6 +38,8 @@ def test_dp_init_motherduck_prunes_other_adapters_and_runs_new_domain(
             str(target),
             "--template",
             str(REPO_ROOT),
+            "--ref",
+            "HEAD",
             "--name",
             "acme-analytics",
             "--engine",
@@ -110,7 +115,10 @@ def test_dp_init_motherduck_prunes_other_adapters_and_runs_new_domain(
         / "config"
         / "gold_invoices_metrics.yml"
     ).exists()
-    assert (domain_dir / ".github" / "workflows" / "billing_invoices.yml").is_file()
+    assert not (domain_dir / ".github").exists()
+    workflow = yaml.load(target / ".github" / "workflows" / "billing_invoices.yml")
+    assert workflow["on"]["schedule"][0]["cron"]
+    assert "MOTHERDUCK_TOKEN" in workflow["jobs"]["run"]["env"]
     assert not (domain_dir / "resources").exists()
 
     # Validate and audit the rendered customer repo including the new domain.
@@ -152,6 +160,8 @@ def test_dp_init_daft_and_databricks_pruning_matrix(tmp_path: Path) -> None:
             str(daft_target),
             "--template",
             str(REPO_ROOT),
+            "--ref",
+            "HEAD",
             "--name",
             "acme-daft",
             "--engine",
@@ -176,6 +186,8 @@ def test_dp_init_daft_and_databricks_pruning_matrix(tmp_path: Path) -> None:
             str(dbx_target),
             "--template",
             str(REPO_ROOT),
+            "--ref",
+            "HEAD",
             "--name",
             "acme-dbx",
             "--engine",
@@ -224,6 +236,32 @@ def test_dp_init_daft_and_databricks_pruning_matrix(tmp_path: Path) -> None:
     job_yaml = (dbx_domain_dir / "resources" / "commerce_orders_job.yml").read_text(
         encoding="utf-8"
     )
+    job = yaml.load(job_yaml)["resources"]["jobs"]["silver_commerce_orders_job"]
+    environment = job["environments"][0]
+    task = job["tasks"][0]
+    assert task["environment_key"] == environment["environment_key"]
+    wheels = [Path(path).name for path in environment["spec"]["dependencies"]]
+    assert wheels == [
+        "core-*.whl",
+        "transformation-*.whl",
+        "adapter_databricks-*.whl",
+        "commerce_orders-*.whl",
+    ]
+    scripts = tomllib.loads((dbx_domain_dir / "pyproject.toml").read_text())["project"][
+        "scripts"
+    ]
+    module, function = scripts[task["python_wheel_task"]["entry_point"]].split(":")
+    entry_file = dbx_domain_dir / Path(*module.split(".")).with_suffix(".py")
+    assert f"def {function}(" in entry_file.read_text(encoding="utf-8")
+
+    bundle = yaml.load(dbx_target / "databricks.yml")
+    included = {path for glob in bundle["include"] for path in dbx_target.glob(glob)}
+    assert dbx_domain_dir / "resources" / "commerce_orders_job.yml" in included
+    assert set(bundle["targets"]) <= set(
+        load_platform_config(dbx_target / "platform.toml").environments
+    )
+    assert not (dbx_target / "resources").exists()
+
     assert "max_concurrent_runs: 1" in job_yaml
     assert "table_update:" in job_yaml
     assert "condition: ALL_UPDATED" in job_yaml

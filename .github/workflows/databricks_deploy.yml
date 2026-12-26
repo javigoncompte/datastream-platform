@@ -21,7 +21,7 @@ on:
 env:
   PYTHON_VERSION: '3.12.3'
   DATABRICKS_CLI_VERSION: 'v1.33.0'
-  UV_VERSION: '0.6.17'
+  UV_VERSION: '0.14.0'
 
 jobs:
   deploy:
@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
@@ -57,13 +57,13 @@ jobs:
       - name: Validate Bundle
         working-directory: ${{ inputs.project_path }}
         run: |
-          databricks bundle validate -t $DATABRICKS_CONFIG_PROFILE --var="deployed_by=${{ github.actor }}" --var="commit_sha=${{ github.sha }}"
+          databricks bundle validate -t $DATABRICKS_CONFIG_PROFILE
 
 
       - name: Deploy to Databricks
         working-directory: ${{ inputs.project_path }}
         run: |
-          databricks bundle deploy -t $DATABRICKS_CONFIG_PROFILE --var="deployed_by=${{ github.actor }}" --var="commit_sha=${{ github.sha }}"
+          databricks bundle deploy -t $DATABRICKS_CONFIG_PROFILE
 
       - name: Run Databricks Job
         if: inputs.environment == 'dev'

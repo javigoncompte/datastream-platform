@@ -30,16 +30,17 @@ Choose the trigger by what should start the job:
 - `job_completion`: another job succeeds. Set `upstream_workspace_id` and `upstream_job_id`.
 - `schedule`: a fixed time. The generated schedule is hourly in UTC.
 
-Triggers are paused until `trigger_pause_status` is `UNPAUSED`. Leave them paused in `dev`.
+`databricks.yml` keeps triggers paused in `dev` and turns them on in `prod`.
 
-## Finish the generated job before you deploy
+## Deploy
 
-The generated job is a starting point and does not run as generated:
+The generated job runs on serverless compute and installs the wheels that the bundle builds from this repository. The bundle target name selects the environment in `platform.toml`, so keep the two sets of names the same.
 
-1. Add `projects/*/*/resources/*.yml` to `include` in `databricks.yml`. The default patterns do not reach project folders.
-2. Add `[project.scripts]` to the project's `pyproject.toml`, with `run_silver_<table> = "dataplatform.<domain>_<table>.tasks.run_silver_<table>:main"`.
-3. Give the task an `environment_key` whose dependencies include the project's wheel and the workspace packages it uses.
-4. Run `databricks bundle validate` again, then `databricks bundle plan`. Show the user the plan and ask before you run `databricks bundle deploy`.
+1. Check that the catalogs and schemas exist, and that the Bronze table does if the trigger is `table_update`. In `dev`, the job reads `bronze` and writes to `dev_silver` and `dev_quarantine`. It does not create catalogs or schemas.
+2. Run `databricks bundle validate`, then `databricks bundle plan`. Show the user the plan and ask before you run `databricks bundle deploy`.
+3. Run the job once in `dev` with `databricks bundle run silver_<domain>_<table>_job --target dev` and check the Silver table before you deploy to `prod`.
+
+Repositories created with v0.2.0 or earlier lack the job's entry point, environment, and `include` pattern. Run `uv run dp update` for `databricks.yml` and the packages, then compare each project's `pyproject.toml`, `resources/`, and `tasks/` with a newly generated one.
 
 When a plan revokes grants, stop and show the user. Since CLI 1.33.0, a new `grants` block removes existing grants that it does not list.
 

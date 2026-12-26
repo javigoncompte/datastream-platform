@@ -149,6 +149,7 @@ jobs:
           TARGET="/tmp/customer-${{ matrix.engine }}"
           uv run --no-sync dp init "$TARGET" \
             --template . \
+            --ref HEAD \
             --name "acme-${{ matrix.engine }}" \
             --engine "${{ matrix.engine }}" \
             --catalog "${{ matrix.catalog }}" \

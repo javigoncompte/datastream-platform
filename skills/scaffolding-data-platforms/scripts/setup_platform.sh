@@ -15,6 +15,8 @@ Required:
 Options:
   --name NAME             Project name (default: directory name)
   --catalog CATALOG       ducklake | iceberg_rest | s3_tables | unity_catalog
+  --orchestrator NAME     github_actions | databricks_bundles | none
+                          (default: databricks_bundles on databricks, else none)
   --databricks-host URL   Workspace URL; required for --engine databricks
   --template SOURCE       Blueprint path or Git URL
   --ref REF               Blueprint tag or branch (default: latest release)
@@ -27,19 +29,20 @@ USAGE
 
 fail() { echo "error: $1" >&2; exit 1; }
 
-target_dir="" engine="" project_name="" catalog="" databricks_host="" ref=""
+target_dir="" engine="" project_name="" catalog="" databricks_host="" orchestrator="" ref=""
 template="https://github.com/javigoncompte/datastream-platform.git"
 domains=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --help) usage; exit 0 ;;
-    --dir|--engine|--name|--catalog|--databricks-host|--template|--ref|--domain)
+    --dir|--engine|--name|--catalog|--orchestrator|--databricks-host|--template|--ref|--domain)
       [ $# -ge 2 ] || fail "$1 needs a value"
       case "$1" in
         --dir) target_dir="$2" ;;
         --engine) engine="$2" ;;
         --name) project_name="$2" ;;
         --catalog) catalog="$2" ;;
+        --orchestrator) orchestrator="$2" ;;
         --databricks-host) databricks_host="$2" ;;
         --template) template="$2" ;;
         --ref) ref="$2" ;;
@@ -53,6 +56,8 @@ done
 [ -n "$target_dir" ] || fail "--dir is required"
 [ "${#domains[@]}" -gt 0 ] || fail "pass at least one --domain, such as sales/order:raw"
 case "$engine" in motherduck|daft|databricks) ;; *) fail "--engine must be motherduck, daft, or databricks" ;; esac
+case "$orchestrator" in ""|github_actions|databricks_bundles|none) ;; *) fail "--orchestrator must be github_actions, databricks_bundles, or none" ;; esac
+[ "$orchestrator" != databricks_bundles ] || [ "$engine" = databricks ] || fail "databricks_bundles needs --engine databricks"
 if [ "$engine" = databricks ]; then
   case "$databricks_host" in https://*) ;; *) fail "--databricks-host https://... is required for databricks" ;; esac
 fi
@@ -89,7 +94,7 @@ for spec in "${domains[@]}"; do
   [ "$spec" = "$table_path" ] || profile="${spec#*:}"
   echo "==> Adding $table_path ($profile)"
   if ! output=$(uv run --no-sync dp new-domain "${table_path%%/*}" "${table_path##*/}" \
-    --source-profile "$profile" 2>&1); then
+    --source-profile "$profile" ${orchestrator:+--orchestrator "$orchestrator"} 2>&1); then
     printf '%s\n' "$output" >&2
     fail "dp new-domain failed for $spec"
   fi

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -79,6 +80,9 @@ def create_spark_session(options: DatabricksAdapterOptions) -> Any:
     """Lazily obtain a Databricks Connect or cluster SparkSession."""
     db_connect = importlib.import_module("databricks.connect")
     builder = db_connect.DatabricksSession.builder
+    # On Databricks, any builder setting opens a second session that needs a login.
+    if "DATABRICKS_RUNTIME_VERSION" in os.environ:
+        return builder.getOrCreate()
     if options.serverless:
         builder = builder.serverless(True)
     if options.profile:

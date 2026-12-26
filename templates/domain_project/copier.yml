@@ -35,6 +35,16 @@ source_profile:
     - zerobus
   default: raw
 
+engine:
+  type: str
+  help: "Platform engine; decides which credentials a GitHub workflow receives"
+  choices:
+    - local
+    - motherduck
+    - daft
+    - databricks
+  default: local
+
 orchestrator:
   type: str
   help: "Optional workflow definition to generate alongside scheduler-agnostic tasks"

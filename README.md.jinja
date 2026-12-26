@@ -13,8 +13,20 @@ uv run pytest
 
 Always pass `--all-packages`. A plain `uv sync` uninstalls the pipelines under `projects/`.
 
+## Run on a schedule
+
 {% if engine == "databricks" -%}
-Before you deploy, set `workspace.host` in `databricks.yml` to your workspace. Deployments need Databricks CLI 1.33.0 or later.
+`dp new-domain` generates a Lakeflow job for each pipeline. Set `workspace.host` in `databricks.yml` to your workspace, then deploy with Databricks CLI 1.33.0 or later:
+
+```bash
+databricks bundle plan --target dev --profile <profile>
+databricks bundle deploy --target dev --profile <profile>
+```
+
+Triggers stay paused in `dev` and run in `prod`. The catalogs and schemas must already exist.
+
+{% else -%}
+`uv run dp new-domain billing invoice --orchestrator github_actions` also writes `.github/workflows/billing_invoice.yml`, which runs the Silver step daily against `prod`. You can start it by hand against `dev`. {% if engine == "motherduck" %}Add your token as the repository secret `MOTHERDUCK_TOKEN` first.{% else %}On AWS, set the repository variable `AWS_ROLE_ARN` to a role that trusts GitHub first.{% endif %}
 
 {% endif -%}
 ## Work with a coding agent
