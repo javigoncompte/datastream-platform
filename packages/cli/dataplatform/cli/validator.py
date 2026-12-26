@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -10,7 +11,9 @@ from ruamel.yaml import YAML, YAMLError
 
 from dataplatform.core.exceptions import PlatformConfigError
 from dataplatform.core.platform_config import PlatformConfig, load_platform_config
+from dataplatform.core.quality_engine import CheckSeverity, QualityRule
 from dataplatform.transformation.config_reader import (
+    TableTransformConfig,
     load_quality_rules,
     load_transform_config,
 )
@@ -206,6 +209,54 @@ def discover_yaml_configs(
         ):
             transform_files.append(yaml_path)
     return transform_files, qa_files
+
+
+def find_columns_rejecting_nulls(rules: Sequence[QualityRule]) -> set[str]:
+    """Return columns where a null always sends the row to quarantine."""
+    required_columns: set[str] = set()
+    for rule in rules:
+        if (
+            rule.severity != CheckSeverity.ERROR
+            or rule.function not in BUILTIN_QUALITY_RULE_BUILDERS
+            or rule.arguments.get("allow_null")
+        ):
+            continue
+        for argument in ("column", "left_column", "right_column"):
+            column = rule.arguments.get(argument)
+            if isinstance(column, str):
+                required_columns.add(column)
+        columns = rule.arguments.get("columns")
+        if isinstance(columns, list):
+            required_columns.update(str(column) for column in columns)
+    return required_columns
+
+
+def validate_deduplicate_keys_required(
+    transform_path: Path,
+    table_configs: Mapping[str, TableTransformConfig],
+    relpath: str,
+) -> list[ValidationIssue]:
+    """Require a blocking rule for each key, so blank keys never reach an upsert."""
+    qa_path = transform_path.parent / "qa" / f"{transform_path.stem}_qa.yml"
+    try:
+        rules = load_quality_rules(qa_path) if qa_path.is_file() else []
+    except TransformationConfigError:
+        return []  # Reported as QA_YAML_INVALID.
+    required_columns = find_columns_rejecting_nulls(rules)
+    return [
+        ValidationIssue(
+            severity="error",
+            code="DEDUPLICATE_KEY_NOT_REQUIRED",
+            path=relpath,
+            message=(
+                f"Key '{key}' of '{alias}' can be blank. Add an error rule such as "
+                f"is_not_null_and_not_empty for it in qa/{qa_path.name}."
+            ),
+        )
+        for alias, table_config in table_configs.items()
+        for key in table_config.deduplicate_keys
+        if key not in required_columns
+    ]
 
 
 def discover_metric_view_configs(repo_root: Path) -> list[Path]:
@@ -409,7 +460,7 @@ def validate_platform_repository(repo_root: Path | str) -> ValidationReport:
         checked_files += 1
         relpath = str(transform_path.relative_to(resolved_root))
         try:
-            load_transform_config(transform_path)
+            table_configs = load_transform_config(transform_path)
         except TransformationConfigError as exc:
             issues.append(
                 ValidationIssue(
@@ -419,6 +470,10 @@ def validate_platform_repository(repo_root: Path | str) -> ValidationReport:
                     message=str(exc),
                 )
             )
+            continue
+        issues.extend(
+            validate_deduplicate_keys_required(transform_path, table_configs, relpath)
+        )
 
     for metric_path in metric_view_files:
         checked_files += 1

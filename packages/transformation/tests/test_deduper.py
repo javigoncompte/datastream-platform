@@ -16,10 +16,10 @@ def test_deduplicate_with_order_by_first_last_and_none(
     make_frame: Callable[[pl.DataFrame], Any],
 ) -> None:
     seed_df = pl.DataFrame({
-        "id": [1, 1, 1, 2, None, None],
+        "id": [1, 1, 1, 2, 3, 3],
         "updated_at": [1, 2, 2, 1, 1, 2],
         "seq": [10, 5, 20, 1, 1, 2],
-        "payload": [None, None, "latest", "solo", None, "null_key_latest"],
+        "payload": [None, None, "latest", "solo", None, "three_latest"],
     })
 
     first_df = to_polars_dataframe(
@@ -38,12 +38,12 @@ def test_deduplicate_with_order_by_first_last_and_none(
             first_df["payload"].to_list(),
             strict=True,
         ),
-        key=lambda row: (row[0] is None, row[0] or 0),
+        key=lambda row: row[0],
     )
     assert first_rows == [
         (1, 1, 10, None),
         (2, 1, 1, "solo"),
-        (None, 1, 1, None),
+        (3, 1, 1, None),
     ]
 
     last_df = to_polars_dataframe(
@@ -62,12 +62,12 @@ def test_deduplicate_with_order_by_first_last_and_none(
             last_df["payload"].to_list(),
             strict=True,
         ),
-        key=lambda row: (row[0] is None, row[0] or 0),
+        key=lambda row: row[0],
     )
     assert last_rows == [
         (1, 2, 20, "latest"),
         (2, 1, 1, "solo"),
-        (None, 2, 2, "null_key_latest"),
+        (3, 2, 2, "three_latest"),
     ]
 
     none_df = to_polars_dataframe(
@@ -138,3 +138,47 @@ def test_deduplicate_rejects_missing_columns(
         deduplicate_frame(make_frame(seed_df), subset=["missing"])
     with pytest.raises(ValueError, match="order_by columns not found"):
         deduplicate_frame(make_frame(seed_df), subset=["id"], order_by=["missing"])
+
+
+@pytest.mark.parametrize(
+    ("keep", "order_by", "expected"),
+    [
+        ("last", ["ts"], [20, 30, 40, 50]),
+        ("first", ["ts"], [10, 30, 40, 50]),
+        ("any", None, None),
+        ("none", None, [30, 40, 50]),
+    ],
+)
+def test_deduplicate_keeps_every_row_with_an_incomplete_key(
+    make_frame: Callable[[pl.DataFrame], Any],
+    keep: Any,
+    order_by: list[str] | None,
+    expected: list[int] | None,
+) -> None:
+    seed_df = pl.DataFrame({
+        "order_id": ["a", "a", None, None, "b"],
+        "line": [1, 1, 1, 1, None],
+        "ts": [1, 2, 1, 1, 1],
+        "amount": [10, 20, 30, 40, 50],
+    })
+    out_df = to_polars_dataframe(
+        deduplicate_frame(
+            make_frame(seed_df),
+            subset=["order_id", "line"],
+            keep=keep,
+            order_by=order_by,
+        )
+    )
+    amounts = sorted(out_df["amount"].to_list())
+    if expected is None:
+        assert amounts in ([10, 30, 40, 50], [20, 30, 40, 50])
+    else:
+        assert amounts == expected
+
+
+def test_deduplicate_whole_rows_still_removes_repeats_containing_nulls(
+    make_frame: Callable[[pl.DataFrame], Any],
+) -> None:
+    seed_df = pl.DataFrame({"id": [1, 1, 2], "note": [None, None, "x"]})
+    out_df = to_polars_dataframe(deduplicate_frame(make_frame(seed_df)))
+    assert sorted(out_df["id"].to_list()) == [1, 2]
