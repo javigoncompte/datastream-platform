@@ -1,0 +1,7 @@
+customer:
+  table_name: "bronze.crm.customer"
+  target_table_name: "silver.crm.customer"
+  source_profile: "fivetran"
+  select_columns: [customer_id, region, segment]
+  normalize_column_values: [region, segment]
+  deduplicate_keys: [customer_id]

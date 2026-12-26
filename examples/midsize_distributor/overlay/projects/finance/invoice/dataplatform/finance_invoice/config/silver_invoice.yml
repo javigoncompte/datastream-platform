@@ -1,0 +1,11 @@
+invoice:
+  table_name: "bronze.finance.invoice"
+  target_table_name: "silver.finance.invoice"
+  source_profile: "airbyte"
+  rename_columns:
+    - {original_name: _ab_cdc_updated_at, new_name: updated_at}
+  standardize_date_columns:
+    - {original_name: due_at, new_name: due}
+  select_columns: [invoice_id, customer_id, amount_usd, paid_usd, due_date, due_timestamp, updated_at]
+  deduplicate_keys: [invoice_id]
+  deduplicate_order_by: [updated_at]

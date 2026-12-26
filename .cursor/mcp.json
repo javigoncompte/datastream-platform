@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "dataplatform-catalog": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "dp-mcp"
+      ]
+    }
+  }
+}

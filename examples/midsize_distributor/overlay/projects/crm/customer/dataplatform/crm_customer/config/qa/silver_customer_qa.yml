@@ -1,0 +1,8 @@
+- name: customer_id_required
+  criticality: error
+  check: {function: is_not_null_and_not_empty, arguments: {column: customer_id}}
+- name: known_region
+  criticality: error
+  check:
+    function: is_in_list
+    arguments: {column: region, allowed: [northeast, midwest, southwest]}
