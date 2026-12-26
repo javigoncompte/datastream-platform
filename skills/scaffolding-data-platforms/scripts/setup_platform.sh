@@ -88,8 +88,11 @@ for spec in "${domains[@]}"; do
   profile=raw
   [ "$spec" = "$table_path" ] || profile="${spec#*:}"
   echo "==> Adding $table_path ($profile)"
-  uv run --no-sync dp new-domain "${table_path%%/*}" "${table_path##*/}" \
-    --source-profile "$profile" >/dev/null 2>&1 || fail "dp new-domain failed for $spec"
+  if ! output=$(uv run --no-sync dp new-domain "${table_path%%/*}" "${table_path##*/}" \
+    --source-profile "$profile" 2>&1); then
+    printf '%s\n' "$output" >&2
+    fail "dp new-domain failed for $spec"
+  fi
 done
 uv sync --all-packages --quiet
 uv run --no-sync ruff check --quiet --fix --select I projects
