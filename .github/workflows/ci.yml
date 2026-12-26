@@ -157,9 +157,24 @@ jobs:
             --source-profile fivetran \
             --orchestrator "${{ matrix.orchestrator }}" \
             --repo-root "$TARGET"
-          uv run --no-sync dp validate "$TARGET"
-          uv run --no-sync dp audit "$TARGET" --min-score 90
-          uv run --no-sync dp-eval check "$TARGET"
-          PYTHONPATH="$TARGET/projects/billing/invoices" \
-            uv run --no-sync pytest -q \
-            "$TARGET/projects/billing/invoices/tests/test_silver_invoices.py"
+          cd "$TARGET"
+          uv sync --all-packages
+          uv run --no-sync ruff check --no-fix --ignore I001,E501 projects
+          uv run --no-sync dp-eval check .
+          uv run --no-sync dp validate
+          uv run --no-sync dp audit --min-score 90
+          uv run --no-sync pytest -q
+
+  midsize-example:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.14.0"
+
+      - name: Build the example platform and check its answers
+        run: examples/midsize_distributor/run_example.sh /tmp/harborline

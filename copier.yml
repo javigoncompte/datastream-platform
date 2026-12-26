@@ -71,6 +71,8 @@ _exclude:
   - /typings
   - /platform
   - /scripts
+  - /skills
+  - /examples/midsize_distributor
   - /projects/llm_eval
   - /packages/evalgen
   - "{% if engine != 'databricks' %}/packages/adapter_databricks{% endif %}"

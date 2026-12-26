@@ -1,0 +1,8 @@
+- name: invoice_id_required
+  criticality: error
+  check: {function: is_not_null_and_not_empty, arguments: {column: invoice_id}}
+- name: paid_not_over_amount
+  criticality: error
+  check:
+    function: col_comparison
+    arguments: {left_column: paid_usd, right_column: amount_usd, operator: "<="}

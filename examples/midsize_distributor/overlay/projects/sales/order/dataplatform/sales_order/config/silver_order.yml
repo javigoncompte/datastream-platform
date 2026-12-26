@@ -1,0 +1,16 @@
+order:
+  table_name: "bronze.sales.order"
+  target_table_name: "silver.sales.order"
+  source_profile: "raw"
+  rename_columns:
+    - {original_name: SalesOrderNo, new_name: order_id}
+    - {original_name: CustNo, new_name: customer_id}
+    - {original_name: Status, new_name: status}
+    - {original_name: OrderTotal, new_name: total_usd}
+    - {original_name: LastModified, new_name: updated_at}
+  standardize_date_columns:
+    - {original_name: OrderDate, new_name: ordered}
+  select_columns: [order_id, customer_id, status, total_usd, ordered_date, ordered_timestamp, updated_at]
+  normalize_column_values: [status]
+  deduplicate_keys: [order_id]
+  deduplicate_order_by: [updated_at]

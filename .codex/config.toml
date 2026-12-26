@@ -1,0 +1,3 @@
+[mcp_servers.dataplatform-catalog]
+command = "uv"
+args = ["run", "dp-mcp"]

@@ -1,0 +1,14 @@
+- name: order_id_required
+  criticality: error
+  check: {function: is_not_null_and_not_empty, arguments: {column: order_id}}
+- name: customer_id_required
+  criticality: error
+  check: {function: is_not_null_and_not_empty, arguments: {column: customer_id}}
+- name: total_not_negative
+  criticality: error
+  check: {function: is_not_less_than, arguments: {column: total_usd, limit: 0}}
+- name: known_status
+  criticality: error
+  check:
+    function: is_in_list
+    arguments: {column: status, allowed: [completed, open, cancelled]}
