@@ -77,7 +77,7 @@ _exclude:
   - /packages/evalgen
   - "{% if engine != 'databricks' %}/packages/adapter_databricks{% endif %}"
   - "{% if engine != 'databricks' %}/databricks.yml{% endif %}"
-  - "{% if engine != 'databricks' %}/resources{% endif %}"
+  - /resources
   - "{% if engine != 'databricks' %}/.github/workflows/databricks_deploy.yml{% endif %}"
   - "{% if engine != 'motherduck' %}/packages/adapter_motherduck{% endif %}"
   - "{% if engine != 'daft' %}/packages/adapter_daft{% endif %}"

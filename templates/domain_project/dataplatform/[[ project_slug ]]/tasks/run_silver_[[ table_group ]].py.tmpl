@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from argparse import ArgumentParser
 from pathlib import Path
 
 from dataplatform.core.adapter_registry import create_table_store
@@ -85,7 +86,15 @@ def run_silver_[[ table_group ]](
 
 def main() -> None:
     """CLI entry point callable from any scheduler."""
-    version_info, quarantined = run_silver_[[ table_group ]]()
+    parser = ArgumentParser(description="Load [[ domain ]].[[ table_group ]] into Silver.")
+    parser.add_argument("--environment", help="Environment name in platform.toml.")
+    parser.add_argument("--config-path", type=Path, help="Path to platform.toml.")
+    args = parser.parse_args()
+
+    store = create_table_store(
+        load_platform_config(args.config_path), environment=args.environment
+    )
+    version_info, quarantined = run_silver_[[ table_group ]](store)
     logger.info(
         "Completed %s (version=%s, quarantined=%d).",
         SILVER_TARGET_TABLE,

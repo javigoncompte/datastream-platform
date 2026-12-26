@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -42,6 +43,10 @@ def init_platform(
         typer.Option(
             "--template", "-t", help="Local path or Git URL of the blueprint."
         ),
+    ] = None,
+    ref: Annotated[
+        str | None,
+        typer.Option("--ref", help="Blueprint tag or branch (default: latest tag)."),
     ] = None,
     project_name: Annotated[
         str | None,
@@ -87,6 +92,7 @@ def init_platform(
     copier.run_copy(
         src_path=template_src,
         dst_path=destination,
+        vcs_ref=ref,
         data=answers,
         defaults=defaults,
         overwrite=overwrite,
@@ -198,15 +204,26 @@ def new_domain(
         if repo_root is not None
         else find_repository_root()
     )
-    resolved_orchestrator = orchestrator
-    if resolved_orchestrator is None:
-        try:
-            platform_cfg = load_platform_config(resolved_root / "platform.toml")
-            resolved_orchestrator = (
-                "databricks_bundles" if platform_cfg.adapter == "databricks" else "none"
-            )
-        except PlatformConfigError:
-            resolved_orchestrator = "none"
+    try:
+        engine = load_platform_config(resolved_root / "platform.toml").adapter
+    except PlatformConfigError:
+        engine = "local"
+    resolved_orchestrator = orchestrator or (
+        "databricks_bundles" if engine == "databricks" else "none"
+    )
+
+    workflow_name = Path(".github") / "workflows" / f"{domain}_{table_group}.yml"
+    root_workflow = resolved_root / workflow_name
+    if (
+        resolved_orchestrator == "github_actions"
+        and root_workflow.exists()
+        and not overwrite
+    ):
+        console.print(
+            f"[red]{root_workflow} already exists.[/red] "
+            "Pass --overwrite to replace it."
+        )
+        raise typer.Exit(code=1)
 
     domain_template = resolve_domain_template(resolved_root, explicit_template=template)
     destination = resolved_root / "projects" / domain / table_group
@@ -214,6 +231,7 @@ def new_domain(
         "domain": domain,
         "table_group": table_group,
         "source_profile": source_profile,
+        "engine": engine,
         "orchestrator": resolved_orchestrator,
         "bronze_connector": bronze_connector,
     }
@@ -229,6 +247,12 @@ def new_domain(
         defaults=True,
         overwrite=overwrite,
     )
+    if resolved_orchestrator == "github_actions":
+        # GitHub only runs workflows from the repository root.
+        root_workflow.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(destination / workflow_name, root_workflow)
+        shutil.rmtree(destination / ".github")
+        console.print(f"[green]Scheduled in[/green] {root_workflow}")
     console.print(f"[green]Scaffolded domain project at[/green] {destination}")
     console.print("Next: run `uv sync --all-packages` to install it.")
 

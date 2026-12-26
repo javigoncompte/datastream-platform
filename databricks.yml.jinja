@@ -1,0 +1,52 @@
+# See https://docs.databricks.com/dev-tools/bundles/index.html for documentation.
+bundle:
+  name: {{ project_slug }}
+  databricks_cli_version: ">= 1.33.0"
+
+include:
+  - projects/*/*/resources/*.yml
+
+# Serverless caches packages by version, so each deployment needs a new one.
+artifacts:
+  default:
+    type: whl
+    path: .
+    build: rm -rf dist && uv build --all-packages --wheel --out-dir dist
+    dynamic_version: true
+
+variables:
+  bronze_catalog:
+    description: "Unity Catalog bronze catalog name for Lakeflow triggers and connectors"
+    default: "bronze"
+  trigger_pause_status:
+    description: "Lakeflow Jobs trigger state: PAUSED or UNPAUSED"
+    default: "PAUSED"
+  landing_volume_path:
+    description: "Unity Catalog volume root for file_arrival triggers"
+    default: "/Volumes/bronze/landing"
+  source_connection_name:
+    description: "Unity Catalog connection name for Lakeflow Connect pipelines"
+    default: "source_connection"
+  upstream_workspace_id:
+    description: "Workspace ID for job_completion triggers"
+    default: "0"
+  upstream_job_id:
+    description: "Upstream job ID for job_completion triggers"
+    default: "0"
+
+# Target names must match the environments in platform.toml.
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://example.cloud.databricks.com
+  prod:
+    mode: production
+    git:
+      branch: main
+    workspace:
+      host: https://example.cloud.databricks.com
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      trigger_pause_status: "UNPAUSED"

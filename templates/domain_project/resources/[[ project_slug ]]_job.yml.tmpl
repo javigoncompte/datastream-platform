@@ -38,6 +38,21 @@ resources:
 [% endif %]
       tasks:
         - task_key: run_silver_[[ table_group ]]
+          environment_key: default
           python_wheel_task:
             package_name: "[[ project_slug ]]"
             entry_point: "run_silver_[[ table_group ]]"
+            parameters:
+              - "--environment"
+              - "${bundle.target}"
+              - "--config-path"
+              - "${workspace.file_path}/platform.toml"
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "6"
+            dependencies:
+              - ../../../../dist/core-*.whl
+              - ../../../../dist/transformation-*.whl
+              - ../../../../dist/adapter_databricks-*.whl
+              - ../../../../dist/[[ project_slug ]]-*.whl

@@ -8,6 +8,9 @@ dependencies = [
     "transformation",
 ]
 
+[project.scripts]
+run_silver_[[ table_group ]] = "dataplatform.[[ project_slug ]].tasks.run_silver_[[ table_group ]]:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

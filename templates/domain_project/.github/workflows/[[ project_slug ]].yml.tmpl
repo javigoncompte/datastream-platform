@@ -1,11 +1,51 @@
 name: "Run [[ project_slug ]]"
+
 on:
+  schedule:
+    # Daily at 06:17 UTC. GitHub runs schedules only from the default branch.
+    - cron: "17 6 * * *"
   workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment in platform.toml"
+        type: choice
+        options:
+          - dev
+          - prod
+        default: dev
+
+concurrency:
+  group: "[[ project_slug ]]-${{ inputs.environment || 'prod' }}"
+
+permissions:
+  contents: read
+[%- if engine == "daft" %]
+  id-token: write
+[%- endif %]
+
 jobs:
   run:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+[%- if engine == "motherduck" %]
+    env:
+      MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+[%- elif engine == "databricks" %]
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+[%- endif %]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+[%- if engine == "daft" %]
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: vars.AWS_ROLE_ARN != ''
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+[%- endif %]
       - run: uv sync --all-packages
-      - run: uv run python -m dataplatform.[[ project_slug ]].tasks.run_silver_[[ table_group ]]
+      - run: >-
+          uv run --no-sync python -m dataplatform.[[ project_slug ]].tasks.run_silver_[[ table_group ]]
+          --environment "${{ inputs.environment || 'prod' }}"
