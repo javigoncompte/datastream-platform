@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from dataplatform.cli.auditor import audit_platform_repository
@@ -16,8 +17,13 @@ from dataplatform.core.platform_config import load_platform_config
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 runner = CliRunner()
+requires_blueprint = pytest.mark.skipif(
+    not (REPO_ROOT / "copier.yml").is_file(),
+    reason="Rendered customer repositories do not contain the root blueprint.",
+)
 
 
+@requires_blueprint
 def test_dp_init_motherduck_prunes_other_adapters_and_runs_new_domain(
     tmp_path: Path,
 ) -> None:
@@ -136,6 +142,7 @@ def test_dp_init_motherduck_prunes_other_adapters_and_runs_new_domain(
     assert test_proc.returncode == 0, test_proc.stdout + test_proc.stderr
 
 
+@requires_blueprint
 def test_dp_init_daft_and_databricks_pruning_matrix(tmp_path: Path) -> None:
     daft_target = tmp_path / "acme-daft"
     daft_res = runner.invoke(

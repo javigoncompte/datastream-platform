@@ -159,7 +159,8 @@ class MotherDuckTableStore:
             environment=self._environment,
         )
 
-    def _ensure_catalog_attached(self, catalog: str) -> None:
+    def ensure_catalog_attached(self, catalog: str) -> None:
+        """Attach a resolved catalog to the connection on first use."""
         if catalog in self._attached_catalogs:
             return
 
@@ -264,7 +265,7 @@ class MotherDuckTableStore:
     def table_exists(self, logical_name: str) -> bool:
         """Return True when the resolved table exists in the attached catalog."""
         identifier = self.resolve_table_identifier(logical_name)
-        self._ensure_catalog_attached(identifier.catalog)
+        self.ensure_catalog_attached(identifier.catalog)
         rows = self._connection.sql(
             "SELECT 1 FROM information_schema.tables "
             f"WHERE table_catalog = '{escape_sql_literal(identifier.catalog)}' "
@@ -277,7 +278,7 @@ class MotherDuckTableStore:
     def list_tables(self, catalog: str, schema: str) -> list[str]:
         """List table names within a logical catalog and schema."""
         resolved = self.resolve_table_identifier(f"{catalog}.{schema}._placeholder")
-        self._ensure_catalog_attached(resolved.catalog)
+        self.ensure_catalog_attached(resolved.catalog)
         rows = self._connection.sql(
             "SELECT table_name FROM information_schema.tables "
             f"WHERE table_catalog = '{escape_sql_literal(resolved.catalog)}' "
@@ -383,7 +384,7 @@ class MotherDuckTableStore:
             )
 
         identifier = self.resolve_table_identifier(logical_name)
-        self._ensure_catalog_attached(identifier.catalog)
+        self.ensure_catalog_attached(identifier.catalog)
 
         schema_fqn = (
             f"{quote_sql_identifier(identifier.catalog)}."

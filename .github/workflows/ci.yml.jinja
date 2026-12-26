@@ -1,0 +1,20 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --all-packages
+      - run: uv run --no-sync ruff check --no-fix --ignore I001,E501 projects
+      - run: uv run --no-sync dp-eval check .
+      - run: uv run --no-sync dp validate
+      - run: uv run --no-sync dp audit --min-score 90
+      - run: uv run --no-sync pytest -q

@@ -42,7 +42,9 @@ def run_silver_[[ table_group ]](
     store = table_store or create_table_store(
         load_platform_config(), environment=environment
     )
-    resolved_config_dir = config_dir or (Path(__file__).resolve().parent.parent / "config")
+    resolved_config_dir = (
+        config_dir or Path(__file__).resolve().parent.parent / "config"
+    )
     table_configs = load_transform_config(
         "silver_[[ table_group ]].yml",
         config_dir=resolved_config_dir,
@@ -82,7 +84,7 @@ def run_silver_[[ table_group ]](
 
 
 def main() -> None:
-    """CLI entry point callable from Databricks Workflows, GitHub Actions, or Dagster."""
+    """CLI entry point callable from any scheduler."""
     version_info, quarantined = run_silver_[[ table_group ]]()
     logger.info(
         "Completed %s (version=%s, quarantined=%d).",

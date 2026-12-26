@@ -7,5 +7,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync
+      - run: uv sync --all-packages
       - run: uv run python -m dataplatform.[[ project_slug ]].tasks.run_silver_[[ table_group ]]

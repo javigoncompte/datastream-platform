@@ -230,6 +230,7 @@ def new_domain(
         overwrite=overwrite,
     )
     console.print(f"[green]Scaffolded domain project at[/green] {destination}")
+    console.print("Next: run `uv sync --all-packages` to install it.")
 
 
 @app.command("validate")
