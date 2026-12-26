@@ -29,6 +29,7 @@ from dataplatform.core.exceptions import (
 )
 from dataplatform.core.platform_config import EnvironmentConfig, PlatformConfig
 from dataplatform.core.table_store import TableStore, WriteSpec, WriteStrategy
+from dataplatform.mcp_catalog.catalog_inspector import CatalogInspector
 
 
 def build_ducklake_platform_config(tmp_path: Path) -> PlatformConfig:
@@ -241,3 +242,36 @@ def test_iceberg_rest_guardrails_block_remote_signing_and_upserts() -> None:
                 "silver.crm.orders",
                 WriteSpec(strategy=WriteStrategy.UPSERT_KEYS, key_columns=("id",)),
             )
+
+
+def test_mcp_query_reads_ducklake_tables_from_a_fresh_process(tmp_path: Path) -> None:
+    config = PlatformConfig(
+        name="acme",
+        default_environment="dev",
+        adapter="motherduck",
+        environments={
+            "dev": EnvironmentConfig(
+                catalog_prefix="dev_",
+                adapter_options={
+                    "mode": "ducklake",
+                    "ducklake_metadata_uri": str(tmp_path / "{catalog}.ducklake"),
+                    "ducklake_data_path": str(tmp_path / "data" / "{catalog}"),
+                },
+            )
+        },
+    )
+    with MotherDuckTableStore(config) as writer:
+        for table_name in ("silver.sales.orders", "gold.sales.revenue"):
+            writer.write_table(
+                pl.DataFrame({"region": ["west"]}),
+                table_name,
+                WriteSpec(strategy=WriteStrategy.OVERWRITE),
+            )
+
+    with MotherDuckTableStore(config) as reader:
+        _, rows = CatalogInspector(config, reader).execute_read_only_query(
+            "SELECT region FROM dev_gold.sales.revenue "
+            "JOIN dev_silver.sales.orders USING (region)"
+        )
+    assert rows == [("west",)]
+    assert not (tmp_path / "dev_bronze.ducklake").exists()

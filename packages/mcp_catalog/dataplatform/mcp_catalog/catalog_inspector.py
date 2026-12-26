@@ -334,6 +334,27 @@ class CatalogInspector:
         ])
         return "\n".join(lines)
 
+    def find_referenced_catalogs(self, sql: str) -> list[str]:
+        """Return configured physical catalogs whose names appear in the SQL."""
+        layers = self._platform_config.catalog
+        logical_catalogs = (
+            layers.bronze,
+            layers.silver,
+            layers.gold,
+            layers.quarantine,
+            *self._env_config.unprefixed_catalogs,
+        )
+        schemas = ("_schema", *self._env_config.isolated_bronze_schemas)
+        configured_catalogs = {
+            self._table_store.resolve_table_identifier(
+                f"{catalog}.{schema}._table"
+            ).catalog
+            for catalog in logical_catalogs
+            for schema in schemas
+        }
+        sql_words = set(re.findall(r"\w+", strip_sql_comments_and_literals(sql)))
+        return sorted(configured_catalogs & sql_words)
+
     def execute_read_only_query(
         self,
         sql: str,
@@ -345,6 +366,11 @@ class CatalogInspector:
         capped_rows = max(1, min(max_rows, HARD_MAX_QUERY_ROWS))
         store: Any = self._table_store
         store_cls = type(store)
+
+        # DuckLake and Iceberg catalogs are invisible to SQL until attached.
+        if hasattr(store_cls, "ensure_catalog_attached"):
+            for catalog in self.find_referenced_catalogs(safe_sql):
+                store.ensure_catalog_attached(catalog)
 
         # DuckDB-backed stores (LocalTableStore, MotherDuckTableStore).
         if hasattr(store_cls, "connection") or "connection" in vars(store):
@@ -386,7 +412,13 @@ class CatalogInspector:
         max_rows: int = DEFAULT_MAX_QUERY_ROWS,
     ) -> str:
         """Execute a read-only SQL query and format results as Markdown."""
-        columns, rows = self.execute_read_only_query(sql, max_rows=max_rows)
+        try:
+            columns, rows = self.execute_read_only_query(sql, max_rows=max_rows)
+        except DataPlatformError:
+            raise
+        except Exception as exc:
+            # Engine errors name the bad column or table, so agents can fix the SQL.
+            raise CatalogQueryError(str(exc)) from exc
         table_md = format_markdown_table(columns, rows)
         if len(rows) >= max(1, min(max_rows, HARD_MAX_QUERY_ROWS)):
             return f"{table_md}\n\n_Results capped at {len(rows)} row(s)._"

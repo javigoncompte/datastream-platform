@@ -23,6 +23,7 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
+    "mcp-catalog",
     "polars>=1.30.0",
     "pytest>=8.3.5",
     "ruff",
@@ -37,3 +38,4 @@ allow-direct-references = true
 
 [tool.uv.sources]
 core = { workspace = true }
+mcp-catalog = { workspace = true }

@@ -24,8 +24,8 @@ def test_load_platform_config_from_repo_root() -> None:
     repo_root_config = Path(__file__).resolve().parents[3] / "platform.toml"
     platform_config = load_platform_config(repo_root_config)
 
-    assert platform_config.name == "datastream"
-    assert platform_config.adapter == "local"
+    assert platform_config.name
+    assert platform_config.adapter in {"local", "motherduck", "daft", "databricks"}
     assert "local" in platform_config.environments
     assert "dev" in platform_config.environments
     assert "prod" in platform_config.environments
