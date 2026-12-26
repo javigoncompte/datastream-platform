@@ -1,19 +1,36 @@
 # {{ project_name }}
 
-Engine-agnostic medallion data platform scaffolded with **{{ engine }}** (`{{ catalog_backend }}`), **Narwhals** transformations, BYO-Bronze ingestion profiles, and quarantine QA.
+A data platform on **{{ engine }}** (`{{ catalog_backend }}`), built from the [DataStream Platform](https://github.com/javigoncompte/datastream-platform) blueprint.
 
-## Quickstart
+## Start
 
 ```bash
-uv sync
-uv run dp validate
-uv run dp audit
-uv run dp new-domain billing invoices
+uv sync --all-packages
+uv run dp new-domain billing invoice
+uv sync --all-packages
 uv run pytest
 ```
 
-## Updating from the upstream blueprint
+Always pass `--all-packages`. A plain `uv sync` uninstalls the pipelines under `projects/`.
+
+{% if engine == "databricks" -%}
+Before you deploy, set `workspace.host` in `databricks.yml` to your workspace. Deployments need Databricks CLI 1.33.0 or later.
+
+{% endif -%}
+## Work with a coding agent
+
+Install the skills, then ask for what you need, such as "add our Stripe invoices and show monthly revenue":
 
 ```bash
-uv run dp update
+npx skills add javigoncompte/datastream-platform
+```
+
+Claude Code, Cursor, and Codex read the included MCP configuration and can query your tables through the read-only `dp-mcp` server. Each asks you to trust the project or approve the server first.
+
+## Check and update
+
+```bash
+uv run dp validate   # configuration and quality rules
+uv run dp audit      # repository structure, scored from 0 to 100
+uv run dp update     # improvements from the blueprint
 ```
