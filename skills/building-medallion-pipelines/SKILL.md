@@ -53,20 +53,26 @@ Require the key, limit statuses to known values, and set a range for money. Conf
 
 ## Load Bronze
 
-The platform does not ingest data. When Fivetran, Airbyte, or another tool already writes Bronze, set `table_name` to its table. For files, write a short task that loads them unchanged:
+The platform does not ingest data. When Fivetran, Airbyte, or another tool already writes Bronze, set `table_name` to its table. For files, write `tasks/load_bronze_<table>.py`, which loads them unchanged. Use `OVERWRITE` when each export is complete, and `APPEND` only when each file holds new rows; appending a complete export twice doubles Bronze.
 
 ```python
+import polars as pl
+
+from dataplatform.core.adapter_registry import create_table_store
+from dataplatform.core.platform_config import load_platform_config
+from dataplatform.core.table_store import WriteSpec, WriteStrategy
+
 table_store = create_table_store(load_platform_config())
 table_store.write_table(
     pl.read_csv(csv_path, try_parse_dates=True),
     "bronze.sales.order",
-    WriteSpec(strategy=WriteStrategy.APPEND),
+    WriteSpec(strategy=WriteStrategy.OVERWRITE),
 )
 ```
 
 ## Build Gold
 
-Add `tasks/run_gold_<metric>.py`. Read Silver through the `TableStore`, use Narwhals expressions so that it runs on every engine, and overwrite the Gold table:
+Add `tasks/run_gold_<metric>.py` to the project that owns the metric's main table. To combine tables, read each one from Silver and `.join()` them on the shared key. Read Silver through the `TableStore`, use Narwhals expressions so that it runs on every engine, and overwrite the Gold table:
 
 ```python
 revenue_df = (
@@ -91,6 +97,8 @@ uv run pytest projects/sales/order
 uv run python -m dataplatform.sales_order.tasks.run_silver_order
 ```
 
+Python modules are named `dataplatform.<domain>_<table>`.
+
 1. Rewrite the generated test for the real columns. Include a duplicate, a bad row, and a deleted row when the source has them. The test runs offline.
 2. After a run, read the quarantine counts. A rule that rejects most rows is usually wrong.
 3. Compare each Gold number with one calculated directly from the source.
@@ -98,5 +106,6 @@ uv run python -m dataplatform.sales_order.tasks.run_silver_order
 ## Gotchas
 
 - A row deleted at the source stays in Silver if an earlier run loaded it, because Silver writes only insert and update. When deletes matter and Bronze holds one current row per key, change the Silver task to `WriteStrategy.OVERWRITE`. When Bronze appends every version, also remove keys whose latest version is a delete; the profile filter drops only the delete row, so an older version would come back.
-- A run with no bad rows leaves the previous quarantine table in place. Check the run's log for the current count.
+- A run with no bad rows leaves the previous quarantine table in place. The run's last log line gives the current count as `quarantined=N`.
+- Rows with a blank key collapse into one row before the quality rules run, so the quarantine count understates them. Count blank keys in the source and report that number.
 - Python transforms must not import `pyspark`, `duckdb`, or pandas. Engine-specific code belongs in an adapter.

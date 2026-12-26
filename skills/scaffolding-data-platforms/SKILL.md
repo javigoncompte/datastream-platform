@@ -41,7 +41,7 @@ scripts/setup_platform.sh \
 
 Name each domain after a business area and each table with a singular noun. Start with the two to four tables that the first question needs. The part after the colon says how the data arrives; use `raw` for file exports.
 
-The script needs `git` and `uv`. If `uv` is missing, ask before you install it. If the script fails, fix the cause it reports and run it again with a new or emptied directory.
+The script needs `git` and `uv`. If `uv` is missing, ask before you install it. If the script fails, fix the cause it reports and run it again with a new or emptied directory. It uses the latest release of the public blueprint; pass `--template` and `--ref` only when the user gives you another source.
 
 ## 4. Map the real data
 
@@ -58,7 +58,7 @@ If the user has no data to share yet, generate a small sample in the shape of th
 
 ## 5. Answer the first question
 
-Run Bronze, Silver, then Gold from the repository root. Query the Gold table, then calculate the same number directly from the source export in a separate way. If they differ, find out why before you report anything.
+Write a Bronze loader for each file export, then run Bronze, Silver, and Gold from the repository root. Query the Gold table, then calculate the same number directly from the source export in a separate way. If they differ, find out why before you report anything.
 
 ## 6. Connect their coding agent
 
@@ -79,11 +79,11 @@ Commit the result only if they ask.
 
 - create cloud accounts, or run anything that costs money
 - write to `dev` or `prod`; set `DATAPLATFORM_ENV` only after they agree
-- load personal or regulated data
+- load personal or regulated data, such as health or payment records. If the user already asked you to load the files, continue on local files only, load just the columns the question needs, and mention it in your report
 
 Keep credentials in environment variables. MotherDuck reads `MOTHERDUCK_TOKEN`. Never write a credential to a file in the repository.
 
 ## Known limits
 
-- The generated `github_actions` workflow is inside the project folder, where GitHub does not run it. To schedule a pipeline, move it to the root `.github/workflows/` and add a `schedule` trigger.
+- Nothing runs on a schedule yet. `dp new-domain --orchestrator github_actions` generates a workflow inside the project folder, where GitHub does not run it; move it to the root `.github/workflows/` and add a `schedule` trigger.
 - Local files are the tested path for MotherDuck. Check the `dev` settings in `platform.toml` against the user's account before the first cloud run.

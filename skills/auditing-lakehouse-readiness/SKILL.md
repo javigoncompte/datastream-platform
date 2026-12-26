@@ -30,7 +30,7 @@ The audit checks structure. A new repository with no real pipeline scores 100, s
 - Something runs the pipeline on a schedule. GitHub ignores workflows inside `projects/`.
 - No credential is in the repository. `dp-eval` checks only `packages/`.
 
-When data exists, use the `dp-mcp` tool `get_table_health` for null rates and quarantine counts, and compare one Gold number with the source.
+When data exists, check null rates and quarantine counts with the `get_table_health` tool of the repository's `dp-mcp` server, or query the tables directly if your agent is not connected to it, and compare one Gold number with the source.
 
 ## Fix format errors
 
